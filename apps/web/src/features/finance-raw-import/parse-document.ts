@@ -79,6 +79,7 @@ async function bank(bytes: ArrayBuffer, password: string, signal?: AbortSignal,o
     if(supplied)onUnlocked?.();
     if (pdf.numPages > 100) throw Error('file-limit');
     const rows: FinanceRawDocument['rows'] = [], metadata: FinanceRawDocument['metadata'] = [];
+    let expectedInflow: string | null = null, expectedOutflow: string | null = null;
     // Reviewed KB text-PDF template; different geometry is rejected, never guessed.
     const bounds = [32.69,109.05,168.66,250.78,314.56,378.34,442.12,527.16,574.95];
     for (let n=1; n<=pdf.numPages; n++) {
@@ -102,13 +103,10 @@ async function bank(bytes: ArrayBuffer, password: string, signal?: AbortSignal,o
         for (const i of [3,4,5]) integer(cells[i].value??'');
         rows.push({sequence:rows.length+1, sourceRow:index+1, page:n, kind:'transaction',cells});
       }
-      metadata.push({key:'페이지 번호 / 총 페이지',value:`${n}/${pdf.numPages}`,page:n});
       if(n===1) {
         const area=(left:number,right:number,top:number,bottom:number)=>items.filter(i=>i.x>=left&&i.x<right&&i.y>=top&&i.y<bottom).sort((a,b)=>a.y-b.y||a.x-b.x).map(i=>i.str).join('\n')||null;
-        for(const [key,left,right,top,bottom] of [
-          ['계좌명',168.6,575,117,133],['계좌번호',168.6,303.5,133,149],['예금주',437.3,575,133,149],
-          ['총 잔액',168.6,303.5,149,165],['출금가능금액',437.3,575,149,165],['총 입금금액',168.6,303.5,165,181],['총 출금금액',437.3,575,165,181],
-        ] as const) metadata.push({key,value:area(left,right,top,bottom),page:1});
+        expectedInflow = area(168.6,303.5,165,181);
+        expectedOutflow = area(437.3,575,165,181);
         const line=items.filter(i=>i.y<header.y).map(i=>i.str).join(' ');
         const period=line.match(/(\d{4}\.\d{2}\.\d{2})\s*[~∼-]\s*(\d{4}\.\d{2}\.\d{2})/);
         if(!period) throw Error('missing-bank-period');
@@ -117,7 +115,7 @@ async function bank(bytes: ArrayBuffer, password: string, signal?: AbortSignal,o
     }
     if(!rows.length) throw Error('empty-document');
     const total=(i:number)=>rows.reduce((sum,r)=>sum+integer(r.cells[i].value??''),0n);
-    for(const [key,col] of [['총 입금금액',4],['총 출금금액',3]] as const) if(integer(metadata.find(m=>m.key===key)?.value??'')!==total(col)) throw Error('bank-total-mismatch');
+    if(integer(expectedInflow??'')!==total(4)||integer(expectedOutflow??'')!==total(3)) throw Error('bank-total-mismatch');
     const ordered=[rows,[...rows].reverse()].find(candidate=>candidate.every((row,i)=>i===0||norm(candidate[i-1].cells[0].value??'')<=norm(row.cells[0].value??'')&&integer(candidate[i-1].cells[5].value??'')+integer(row.cells[4].value??'')-integer(row.cells[3].value??'')===integer(row.cells[5].value??'')));
     if(!ordered) throw Error('bank-balance-mismatch');
     return {kind:'kb-bank-pdf',rows,metadata};

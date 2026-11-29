@@ -9,7 +9,7 @@
 | 영역 | 소유 주체 | 포함하는 책임 | 제외 범위 (비범위) |
 | --- | --- | --- | --- |
 | **공통 플랫폼 경계** | [PIN-49](https://linear.app/pin-dev/issue/PIN-49) (`@innova/auth-kit`, `services/auth`, `apps/web/src/features/auth`, `apps/api-gateway`) | 서버 인증(`request.authUser.id`) 기반 소유권·관리자 열람 차단 원칙, `X-Expected-User` actor fence, Origin/커스텀 헤더 CSRF, `Cache-Control: no-store` + `Vary: Cookie`, 보호 Query·`safeReturnTo`·세션 epoch/재검증·지연 응답 격리, 로그·오류·URL·외부 전송 허용/거부 기준, 합성 검증 행렬 | 범용 개인 데이터 플랫폼/vault 선행 구축, PostgreSQL RLS 전면 전환, 인증 제공자 교체, 장기 세션·refresh 토큰 도입, 서버측 `jti` 즉시 폐기 구현, `PIN-53` Inbox 후보(비동기 command helper 추출·자동 등록 누락 검사) |
-| **첫 개인 도메인 (MOTIFIN)** | `services/finance` (`innova_finance`), `apps/web` `/motifin/*` (`PIN-40`, `PIN-54`~`63`, `PIN-67`~`70`) | 필수 데이터(은행/카드 Raw 암호화 행, 비즈니스 거래, 수기 거래, 분류·일정 workspace/revision, 선택 저장 PDF 암호·attempt/nonce, 삭제 tombstone, idempotency ledger) 모델·AEAD 키 분리·`operationId`/`baseRevision` CAS·단건 영구 삭제·최대 12개월 XLSX 내보내기 | 전체 계정 탈퇴·일괄 삭제 UI, 휴지통·분석 제외 기능, 실물 Android/iOS 단말 및 운영 환경 사용자 QA(`PIN-64`) |
+| **첫 개인 도메인 (MOTIFIN)** | `services/finance` (`innova_finance`), `apps/web` `/motifin/*` (`PIN-40`, `PIN-54`~`63`, `PIN-67`~`70`) | 필수 데이터(은행/카드 Raw 암호화 행 및 은행 PDF `조회기간 시작/종료`, 비즈니스 거래, 수기 거래, 분류·일정 workspace/revision, 선택 저장 PDF 암호·attempt/nonce, 삭제 tombstone, idempotency ledger) 모델·AEAD 키 분리·`operationId`/`baseRevision` CAS·단건 영구 삭제·최대 12개월 XLSX 내보내기. 은행 PDF 1페이지 헤더 메타데이터(`계좌명·계좌번호·예금주·총 잔액·출금가능금액·총 입출금`)는 브라우저에서 제외하고 `@innova/contracts`가 수신을 거부 | 전체 계정 탈퇴·일괄 삭제 UI, 휴지통·분석 제외 기능, 실물 Android/iOS 단말 및 운영 환경 사용자 QA(`PIN-64`) |
 | **후속 개인 도메인** | 각 도메인 기획·구현 이슈 (`PIN-34` 건강, `PIN-41` IT Atlas, `PIN-44` 실행 지원 등) | 해당 도메인의 데이터 모델·계산·보정·원천 연계 계약 | 공통 인증/보호 캐시/복구 원칙 재정의 (본 문서와 `backup-and-recovery.md` §5 온보딩 게이트 준수) |
 
 ---

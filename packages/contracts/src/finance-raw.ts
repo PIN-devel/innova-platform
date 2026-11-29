@@ -2,6 +2,7 @@ import { z } from "zod";
 
 export const bankRawColumns = ["거래일시", "적요", "보낸분/받는분", "출금액", "입금액", "잔액", "송금메모", "거래점"] as const;
 export const cardRawColumns = [..."ABCDEFGHIJKL"];
+const forbiddenBankRawMetadataKeys = new Set(["계좌명", "계좌번호", "예금주", "총잔액", "출금가능금액", "총입금금액", "총출금금액"]);
 const cell = z.object({ column: z.string().max(40), value: z.string().max(4096).nullable(), type: z.enum(["text", "number", "blank", "boolean", "error"]), source: z.string().max(128).optional() }).strict();
 export const financeRawRowSchema = z.object({
   sequence: z.number().int().positive(), page: z.number().int().positive(), sourceRow: z.number().int().positive(),
@@ -15,6 +16,13 @@ export const financeRawDocumentSchema = z.object({
   rows: z.array(financeRawRowSchema).min(1).max(5000),
 }).strict().superRefine((doc, ctx) => {
   const columns = doc.kind === "kb-bank-pdf" ? bankRawColumns : cardRawColumns;
+  if (doc.kind === "kb-bank-pdf") {
+    for (const [index, entry] of doc.metadata.entries()) {
+      if (forbiddenBankRawMetadataKeys.has(entry.key.replace(/\s+/g, ""))) {
+        ctx.addIssue({ code: "custom", path: ["metadata", index, "key"], message: "Sensitive bank header metadata is not allowed" });
+      }
+    }
+  }
   for (const [index, row] of doc.rows.entries()) {
     if (row.sequence !== index + 1 || row.cells.length !== columns.length || row.cells.some((c, i) => c.column !== columns[i])) ctx.addIssue({ code: "custom", path: ["rows", index], message: "Invalid source layout" });
   }

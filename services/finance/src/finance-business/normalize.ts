@@ -41,9 +41,7 @@ function event(raw: FinanceRawReadback, sequence: number, kind: BusinessEvent['k
     description: '', counterparty: null, cashRole: null };
 }
 function bank(raw: FinanceRawReadback, fingerprint: (value: unknown) => string, result: Projection) {
-  const account = compact(meta(raw, '계좌번호')).replaceAll('-', '');
-  if (!/^\d{8,20}$/.test(account)) throw Error('missing-source-identity');
-  result.scopeKeys = [fingerprint(['bank-account', account])];
+  result.scopeKeys = [fingerprint(['kb-bank-statement-scope'])];
   const start = sourceDay(meta(raw, '조회기간 시작')), end = sourceDay(meta(raw, '조회기간 종료'));
   if (start > end) throw Error('bank-check-failed');
   result.document.period = { start, end, coverage: 'reported-period', fullCalendarMonth: start.endsWith('-01') && start.slice(0,7) === end.slice(0,7) && nextDay(end).endsWith('-01') };
@@ -68,7 +66,9 @@ function bank(raw: FinanceRawReadback, fingerprint: (value: unknown) => string, 
     result.events.push(item);
   }
   const sum = (field: 'inflow' | 'outflow') => result.events.reduce((total,e) => total + BigInt(e[field]!),0n);
-  if (sum('inflow') !== sourceMoney(meta(raw,'총 입금금액')) || sum('outflow') !== sourceMoney(meta(raw,'총 출금금액'))) throw Error('bank-check-failed');
+  const reportedInflow = sourceMoney(meta(raw, '총 입금금액'), true);
+  const reportedOutflow = sourceMoney(meta(raw, '총 출금금액'), true);
+  if ((reportedInflow !== null && sum('inflow') !== reportedInflow) || (reportedOutflow !== null && sum('outflow') !== reportedOutflow)) throw Error('bank-check-failed');
   const chronological = [result.events, [...result.events].reverse()].find(events => events.every((e,i) => i === 0 || (events[i-1]!.occurredAt! <= e.occurredAt! && BigInt(events[i-1]!.balance!) + BigInt(e.amount!) === BigInt(e.balance!))));
   if (!chronological?.length) throw Error('bank-check-failed');
   result.document.totals = { ...emptyTotals(), inflow: sum('inflow').toString(), outflow: sum('outflow').toString(),

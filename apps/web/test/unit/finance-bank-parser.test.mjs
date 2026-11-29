@@ -25,7 +25,16 @@ test('bank text extraction accepts both printed directions within one second and
  const {setItems}=await vite.ssrLoadModule('pdfjs-dist');
  const item=(str,x,y)=>({str,transform:[1,0,0,1,x,842-y],height:10});
  const columns=[33,110,170,252,316,380,444,529];
- const metadata=[item('2026.01.01 ~ 2026.01.31',33,90),item('000000001234',170,140),item('3000',170,172),item('1500',440,172)];
+ const metadata=[
+  item('2026.01.01 ~ 2026.01.31',33,90),
+  item('합성월급통장',170,125),
+  item('000000-**-****34',170,140),
+  item('합성예금주',440,140),
+  item('2,500,000',170,156),
+  item('2,500,000',440,156),
+  item('3000',170,172),
+  item('1500',440,172),
+ ];
  const rows=[
   ['2026.01.10 09:00:00','급여','synthetic employer','0','3000','4000','','synthetic branch'],
   ['2026.01.10 09:00:00','KB국민카드','synthetic card','1000','0','3000','','synthetic branch'],
@@ -38,6 +47,11 @@ test('bank text extraction accepts both printed directions within one second and
   const document=await parseRawDocument(bytes());
   assert.equal(document.rows.length,3);
   assert.deepEqual(document.rows.map(row=>row.cells[5].value),printed.map(row=>row[5]));
+  assert.deepEqual(document.metadata,[{key:'조회기간 시작',value:'2026.01.01',page:1},{key:'조회기간 종료',value:'2026.01.31',page:1}]);
+  const serialized=JSON.stringify(document);
+  for(const sensitive of ['000000-**-****34','합성월급통장','합성예금주','계좌번호','계좌명','예금주','총 잔액','출금가능금액','총 입금금액','총 출금금액']){
+   assert.equal(serialized.includes(sensitive),false);
+  }
  }
  const broken=structuredClone(rows);broken[1][5]='2999';setItems(textRows(broken));
  await assert.rejects(parseRawDocument(bytes()),/bank-balance-mismatch/);

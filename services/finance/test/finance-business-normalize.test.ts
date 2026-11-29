@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
 import {test} from 'node:test';
+import {financeRawDocumentSchema} from '@innova/contracts';
 import {normalizeRaw,adjudicate,sourceMoney,sourceDay} from '../src/finance-business/normalize.js';
 import {matchSettlements} from '../src/finance-business/settlements.js';
 import {bankSource,cardSource,readback} from './fixtures/finance-raw.js';
@@ -15,15 +16,20 @@ test('bank amounts/ordering/opening balance remain exact; transfers and card set
  }
 });
 test('bank malformed/unknown source and failed sums/balances never become trusted transactions',()=>{
- const unknown=bankSource({account:'masked***'});assert.equal(normalizeRaw(readback(unknown),fingerprint).document.state,'invalid');
+ for(const key of ['계좌명','계좌번호','예금주','총 잔액','출금가능금액','총 입금금액','총 출금금액']){
+  const doc=bankSource();doc.metadata.push({key,value:'synthetic',page:1});
+  assert.equal(financeRawDocumentSchema.safeParse(doc).success,false);
+ }
+ const missingPeriod=bankSource();missingPeriod.metadata=[];assert.equal(normalizeRaw(readback(missingPeriod),fingerprint).document.state,'invalid');
  for(const col of [3,5]){const doc=bankSource();doc.rows[1]!.cells[col]!.value='999';const result=normalizeRaw(readback(doc),fingerprint);assert.equal(result.document.state,'invalid');assert.equal(result.events.length,0);}
  assert.throws(()=>sourceDay('26.02.30'));assert.throws(()=>sourceMoney(null));assert.equal(sourceMoney(null,true),null);assert.equal(sourceMoney('(1,000)'),-1000n);
 });
-test('bank overlap/reissue/correction is held; distinct same-timestamp rows are retained',()=>{
+test('bank overlap/reissue/correction and adjacent balance continuity mismatch are held; distinct same-timestamp rows are retained',()=>{
  const prior=normalizeRaw(readback(bankSource()),fingerprint);
  const overlap=adjudicate(normalizeRaw(readback(bankSource({payment:'1100'})),fingerprint),[prior]);
  assert.equal(overlap.document.state,'needs-review');assert.equal(overlap.document.eventCount,0);assert.ok(overlap.document.reasons.includes('overlapping-document'));
- const other=adjudicate(normalizeRaw(readback(bankSource({month:'2026-03',account:'000000009999'})),fingerprint),[prior]);assert.ok(other.document.reasons.includes('different-bank-account'));
+ const mismatchedNext=adjudicate(normalizeRaw(readback(bankSource({month:'2026-02',payment:'120'})),fingerprint),[prior]);
+ assert.equal(mismatchedNext.document.state,'needs-review');assert.equal(mismatchedNext.document.eventCount,0);assert.ok(mismatchedNext.document.reasons.includes('bank-check-failed'));
  const doc=bankSource();for(const row of doc.rows)row.cells[0]!.value='2026.01.10 09:00:00';const sameTime=normalizeRaw(readback(doc),fingerprint);assert.equal(sameTime.document.eventCount,3);
 });
 test('card purchases, charges, fees, later installments and unknown coverage are separate',()=>{
@@ -53,8 +59,8 @@ test('settlements need source-provided dates, exact amount, explicit bank signal
 
 test('bank negative direction values or simultaneous positive inflow/outflow stay invalid even when control totals balance',()=>{
  for(const both of [false,true]){const document=bankSource(),put=(row:number,column:string,value:string)=>{document.rows[row]!.cells.find(c=>c.column===column)!.value=value;};
-  if(both){put(0,'출금액','1000');put(0,'잔액','3000');put(1,'잔액','2000');put(2,'잔액','1500');document.metadata.find(m=>m.key==='총 출금금액')!.value='2500';}
-  else{put(0,'입금액','-3000');put(0,'잔액','-2000');put(1,'잔액','-3000');put(2,'잔액','-3500');document.metadata.find(m=>m.key==='총 입금금액')!.value='-3000';}
+  if(both){put(0,'출금액','1000');put(0,'잔액','3000');put(1,'잔액','2000');put(2,'잔액','1500');}
+  else{put(0,'입금액','-3000');put(0,'잔액','-2000');put(1,'잔액','-3000');put(2,'잔액','-3500');}
   const result=normalizeRaw(readback(document),fingerprint);assert.equal(result.document.state,'invalid');assert.equal(result.events.length,0);
  }
 });
