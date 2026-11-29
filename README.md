@@ -38,11 +38,12 @@ Google Cloud Run 및 Firebase Hosting 기반으로 운영되며, 벤더 락인�
 | 목적 | 문서 |
 | --- | --- |
 | AI 공통·앱별 지침 | [공통 AGENTS](./AGENTS.md), [Web AGENTS](./apps/web/AGENTS.md), [Gateway AGENTS](./apps/api-gateway/AGENTS.md), [Auth AGENTS](./services/auth/AGENTS.md), [Learning AGENTS](./services/learning/AGENTS.md), [Finance AGENTS](./services/finance/AGENTS.md), [AI AGENTS](./services/ai/AGENTS.md) |
-| 문서 위치·파일명·참조 관리 | [문서 정책](./docs/documentation-policy.md) |
+| 서비스 카탈로그·제품/기능 스펙·리포트 | [Innova Platform Notion 허브](https://app.notion.com/p/42369ba4b33081fca91cf9d63f44208e?pvs=204) (`Products` · `Components` · `Knowledge`) |
+| 문서 위치·원천·정량 채점 기준 | [문서 정책](./docs/documentation-policy.md) |
 | 필요한 정보만 읽고 조사·검증·전달하기 | [AI 작업 흐름](./docs/ai-workflow.md) |
 | 브랜치·PR·릴리스 | [Git 운영](./docs/git-workflow.md) |
 | Label·Milestone·Issue 역할, 개선 Inbox, 상태 자동화 | [Linear 운영](./docs/linear-workflow.md) |
-| 신규 테이블의 식별·감사·소유권·계보 설계 | [테이블 메타데이터 기준](./docs/database-table-metadata.md) |
+| DB 스키마 변경·신규 테이블 메타·복구 준비 | [DB 스키마 변경과 복구 지침](./docs/database-migrations.md) |
 | 백업·복원, RPO/RTO, 도메인별 격리 복구 기준 | [백업·복원 및 도메인별 복구 기준](./docs/backup-and-recovery.md) |
 | 개인 데이터 도메인의 접근·세션·보존 경계 및 검증 행렬 | [개인 데이터 경계 기준](./docs/personal-data-boundaries.md) |
 | 아키텍처 결정 기록(ADR)과 변경 맥락 | `docs/adr/` ([ADR-0001](./docs/adr/0001-record-architecture-decisions.md) 체계 준수) |

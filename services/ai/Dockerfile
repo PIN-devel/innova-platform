@@ -1,5 +1,5 @@
 # syntax=docker/dockerfile:1
-FROM node:24.22.1-bookworm-slim AS builder
+FROM node:24.22.3-bookworm-slim AS builder
 WORKDIR /workspace
 RUN corepack enable
 
@@ -20,7 +20,7 @@ RUN pnpm --filter @innova/contracts build && \
 
 RUN pnpm --filter @innova/ai deploy --prod /prod/ai
 
-FROM node:24.22.1-bookworm-slim AS runner
+FROM node:24.22.3-bookworm-slim AS runner
 WORKDIR /app
 ENV NODE_ENV=production
 ENV PORT=8080
