@@ -1,6 +1,6 @@
 import { randomUUID } from 'node:crypto';
 import { bankRawColumns, cardRawColumns, financeRawDocumentSchema, type FinanceRawDocument, type FinanceRawReadback } from '@innova/contracts';
-export function bankSource(options:{month?:string;account?:string;payment?:string;reverse?:boolean}={}):FinanceRawDocument {
+export function bankSource(options:{month?:string;payment?:string;reverse?:boolean}={}):FinanceRawDocument {
   const month=options.month??'2026-01',payment=options.payment??'1000';
   const raw=[
     [`${month}.01 09:00:00`.replaceAll('-','.'),'급여','synthetic employer','0','3000','4000',null,'synthetic branch'],
@@ -11,9 +11,7 @@ export function bankSource(options:{month?:string;account?:string;payment?:strin
   if(options.reverse)raw.reverse();
   const end=new Date(Number(month.slice(0,4)),Number(month.slice(5,7)),0).getDate();
   return financeRawDocumentSchema.parse({kind:'kb-bank-pdf',fileHash:randomUUID().replaceAll('-','').repeat(2),parserVersion:'kb-raw-v1',metadata:[
-    {key:'계좌번호',value:options.account??'000000001234',page:1},
     {key:'조회기간 시작',value:`${month}-01`,page:1},{key:'조회기간 종료',value:`${month}-${end}`,page:1},
-    {key:'총 입금금액',value:'3000',page:1},{key:'총 출금금액',value:(BigInt(payment)+500n).toString(),page:1},
   ],rows:raw.map((values,i)=>({sequence:i+1,page:1,sourceRow:i+1,kind:'transaction',cells:bankRawColumns.map((column,c)=>({column,value:values[c],type:values[c]===null?'blank':'text'}))}))});
 }
 export function cardSource(options:{installment?:string;due?:boolean;adjustment?:boolean;feeBlank?:boolean}={}):FinanceRawDocument {
