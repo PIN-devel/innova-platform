@@ -24,6 +24,7 @@ export interface CurriculumReadRepository {
   subject(id: string): Promise<CurriculumSubject | undefined>;
   chapters(subjectId: string): Promise<CurriculumChapter[]>;
   chapter(subjectId: string, chapterId: string): Promise<CurriculumChapterResponse | undefined>;
+  verifyChapterReadable?(subjectId: string, chapterId: string): Promise<boolean>;
   questions(subjectId: string, chapterId: string): Promise<CurriculumQuestion[]>;
 }
 
@@ -67,6 +68,21 @@ export function createCurriculumReadRepository(db: ReturnType<typeof createDatab
         sourceBlocks: chapter.readingOrder.map((id) => byId.get(id)),
         knowledgePoints: points.map((r) => r.content),
       });
+    },
+    async verifyChapterReadable(subjectId, chapterId) {
+      const [subjects, chapters, blocks] = await db.batch([
+        db.select({ id: curriculumSubjects.id }).from(curriculumSubjects).where(eq(curriculumSubjects.id, subjectId)),
+        db.select().from(curriculumChapters).where(and(eq(curriculumChapters.subjectId, subjectId), eq(curriculumChapters.id, chapterId))),
+        db.select({ id: curriculumSourceBlocks.id }).from(curriculumSourceBlocks).innerJoin(curriculumSections, and(eq(curriculumSourceBlocks.subjectId, curriculumSections.subjectId), eq(curriculumSourceBlocks.sectionId, curriculumSections.id))).where(and(eq(curriculumSourceBlocks.subjectId, subjectId), eq(curriculumSections.chapterId, chapterId))),
+      ]);
+      if (!subjects[0] || !chapters[0]) return false;
+      const chapter = CurriculumChapterSchema.parse(chapters[0].content);
+      if (!chapter.readingOrder) throw new CurriculumReadingOrderError("Chapter requires explicit reading order");
+      const blockIds = new Set(blocks.map((r) => r.id));
+      if (chapter.readingOrder.length !== blocks.length || chapter.readingOrder.some((id) => !blockIds.has(id))) {
+        throw new CurriculumReadingOrderError("Chapter reading order is incomplete");
+      }
+      return true;
     },
     async questions(subjectId, chapterId) {
       const [rows, chapters] = await db.batch([

@@ -3,8 +3,7 @@ import type {FastifyInstance,FastifyRequest} from 'fastify';
 import {pdfAttemptStartSchema,pdfPasswordSaveSchema,pdfAttemptUseSchema,pdfAttemptSchema,pdfPasswordStatusSchema,pdfPasswordRevealSchema} from '@innova/contracts';
 import type {PdfPasswordRepository,PdfSecretContext} from '../db/finance-pdf-password.js';
 import type {UserLookup} from '../db/users.js';
-import {AUTH_COOKIE_NAME,createApprovedAuthGuard} from '../auth.js';
-import {AppError,invalidInput} from '../errors.js';
+import {AUTH_COOKIE_NAME,AppError,createApprovedAuthGuard,invalidInput} from '@innova/auth-kit';
 export async function financePdfPasswordRoutes(app:FastifyInstance,{repository,users,allowedOrigins}:{repository:PdfPasswordRepository;users:UserLookup;allowedOrigins:string[]}){
  const requireAuth=createApprovedAuthGuard(users),context=(request:FastifyRequest):PdfSecretContext=>({owner:request.authUser!.id,sessionHash:createHash('sha256').update(request.cookies[AUTH_COOKIE_NAME]??'').digest('hex'),authTime:request.user.auth_time});
  app.addHook('onRequest',async(request,reply)=>{reply.header('Cache-Control','no-store').header('Vary','Cookie');await requireAuth(request);if(request.headers['x-expected-user']!==request.authUser!.id||(request.headers['sec-fetch-site']==='cross-site'&&!allowedOrigins.includes(String(request.headers.origin))))throw new AppError(403,'FORBIDDEN','Session changed');if(request.method!=='GET'&&(!allowedOrigins.includes(String(request.headers.origin))||request.headers['x-finance-request']!=='1'||!request.headers['content-type']?.startsWith('application/json')))throw new AppError(403,'FORBIDDEN','Origin not allowed');});

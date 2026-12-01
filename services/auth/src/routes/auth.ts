@@ -10,6 +10,8 @@ function publicUser(user: UserRecord): AuthUser {
   return { id: user.id, email: user.email, approvalStatus: user.approvalStatus, role: user.role };
 }
 
+const dummyPasswordHashPromise = argon2.hash("innova-timing-guard-placeholder");
+
 export const authRoutes: FastifyPluginAsync<{ users: UserRepository }> = async (app, { users }) => {
   const requireAuth = createAuthGuard(users);
   app.addHook("onRequest", async (_request, reply) => {
@@ -45,7 +47,9 @@ export const authRoutes: FastifyPluginAsync<{ users: UserRepository }> = async (
     const parsed = loginRequestSchema.safeParse(request.body);
     if (!parsed.success) throw invalidInput("Invalid login input", toValidationErrorDetails(parsed.error, request.body));
     const user = await users.findByEmail(parsed.data.email);
-    if (!user || !(await argon2.verify(user.passwordHash, parsed.data.password))) {
+    const targetHash = user?.passwordHash ?? (await dummyPasswordHashPromise);
+    const passwordMatches = await argon2.verify(targetHash, parsed.data.password);
+    if (!user || !passwordMatches) {
       throw new AppError(401, "INVALID_CREDENTIALS", "Invalid email or password");
     }
     await issueCookie(user, reply);

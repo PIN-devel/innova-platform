@@ -64,8 +64,8 @@ services:
       dockerfile: services/auth/Dockerfile
     container_name: innova-auth-api
     restart: unless-stopped
-    ports:
-      - "8081:8080"
+    expose:
+      - "8080"
     environment:
       - NODE_ENV=${NODE_ENV:-production}
       - HOST=0.0.0.0
@@ -87,8 +87,8 @@ services:
       dockerfile: services/learning/Dockerfile
     container_name: innova-learning-api
     restart: unless-stopped
-    ports:
-      - "8082:8080"
+    expose:
+      - "8080"
     environment:
       - NODE_ENV=${NODE_ENV:-production}
       - HOST=0.0.0.0
@@ -112,8 +112,8 @@ services:
       dockerfile: services/finance/Dockerfile
     container_name: innova-finance-api
     restart: unless-stopped
-    ports:
-      - "8083:8080"
+    expose:
+      - "8080"
     environment:
       - NODE_ENV=${NODE_ENV:-production}
       - HOST=0.0.0.0
@@ -139,8 +139,8 @@ services:
       dockerfile: services/ai/Dockerfile
     container_name: innova-ai-api
     restart: unless-stopped
-    ports:
-      - "8084:8080"
+    expose:
+      - "8080"
     environment:
       - NODE_ENV=${NODE_ENV:-production}
       - HOST=0.0.0.0

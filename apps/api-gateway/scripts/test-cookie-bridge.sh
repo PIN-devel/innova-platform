@@ -8,7 +8,7 @@ echo "==> [test-cookie-bridge] Testing Gateway at: $GATEWAY_URL"
 echo "--> 1. Health check (/health)"
 HEALTH_RESP=$(curl -s -w "\n%{http_code}" "$GATEWAY_URL/health")
 HTTP_CODE=$(echo "$HEALTH_RESP" | tail -n1)
-BODY=$(echo "$HEALTH_RESP" | head -n -1)
+BODY=$(echo "$HEALTH_RESP" | sed '$d')
 
 if [ "$HTTP_CODE" != "200" ]; then
   echo "FAIL: Expected HTTP 200 from /health, got $HTTP_CODE"

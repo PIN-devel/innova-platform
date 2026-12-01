@@ -25,7 +25,7 @@ function lint(files) {
     }
     write(".oxlintrc.json", JSON.stringify(config));
     write("lint/fsd-plugin.mjs", readFileSync(path.join(webRoot, "lint/fsd-plugin.mjs"), "utf8"));
-    write("tsconfig.json", JSON.stringify({ compilerOptions: { baseUrl: ".", paths: { "@/*": ["src/*"] } } }));
+    write("tsconfig.json", JSON.stringify({ compilerOptions: { paths: { "@/*": ["./src/*"] } } }));
     for (const layer of layers) write(`src/${layer}/target.ts`, "export const marker = 1; export type Marker = number;");
     for (const [name, content] of Object.entries(files)) write(name, content);
     const result = spawnSync(path.join(webRoot, "node_modules/.bin/oxlint"), ["--format", "json", "src"], { cwd: root, encoding: "utf8" });
@@ -54,7 +54,7 @@ test("Oxlint rejects every reverse edge via aliases, relative paths and dot-segm
   for (let from = 1; from < layers.length; from++) {
     for (let to = 0; to < from; to++) {
       const target = layers[to];
-      const paths = [`@/${target}/target`, `../../${target}/target`, `@/shared/../${target}/target`, `../slice/../../${target}/target`, `/src/${target}/target`];
+      const paths = [`@/${target}/target`, `../../${target}/target`, `@/shared/../${target}/target`, `../slice/../../${target}/target`, `/src/${target}/target`, `src/${target}/target`];
       paths.forEach((source, index) => {
         files[`src/${layers[from]}/slice/invalid-${target}-${index}.ts`] = `import "${source}";`;
       });

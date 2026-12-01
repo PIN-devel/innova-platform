@@ -24,6 +24,7 @@ PIN-21 기준 Router는 createBrowserRouter/RouterProvider만 사용하고 loade
 | `/admin/users` | admin middleware → Loader → Query 구독, 결정 Action/useFetcher | Skeleton, cache 유지·갱신 경고, 성공 항목 제거 |
 | `/ai` | ai middleware + RequireAiAdmin live guard, SSE 스트리밍 채팅 | 모델 상태 뱃지, reasoning_effort 선택, 펄스 대기 인디케이터, 런타임 메모리(Zero Persistence) |
 | `/exam` | approved middleware → Loader → Query 구독, import/Quiz Action/useFetcher | 은행 또는 교재 Subject/Chapter/view는 URL, 학습·답변은 local |
+| `/motifin/*` | approved middleware → Loader → Query 구독, 제품별 Action/useFetcher | 월/필터/이벤트는 URL, 원파일·암호는 로컬 메모리 전용 |
 
 PIN-8의 Shell/콘텐츠 layout 및 단일 main, PIN-9의 최초 Skeleton/기존 데이터 갱신/오류·빈 결과 구분, PIN-10의 entity query key/options와 성공 응답 우선 cache patch를 유지했다. 접근 검사와 재검증의 시작 책임은 Router로 옮겼고 기존 useMutation 실행 경로와 은행 localStorage 선택은 제거했다.
 
@@ -57,6 +58,8 @@ PIN-57/58은 기존 가져오기 뒤 서버 비즈니스 반영과 독립 readba
 | auth/me | staleTime 0, 기본 GC | root middleware에서 실행별 확인; 401만 null로 해석 |
 | admin pending | staleTime 0, 기본 GC | admin 접근 확인 뒤 Loader |
 | exam bank | staleTime 5분, GC 30분 | approved 접근 확인 뒤 Loader; fresh면 GET 없음 |
+| motifin 조회 (`raw`, `business`, `review`, `classification`, `analysis`, `schedule`, `transactions`) | staleTime 1.5초, GC 1분 | approved 접근 확인 뒤 Loader; command readback 직후 중복 GET 생략 |
+| motifin pdf-password status | staleTime 0, GC 1분 | approved 접근 확인 뒤 Loader; 5분 재인증 상태 실시간 확인 |
 
 보호 key는 `examBankKeys.detail(id, epoch)`, `adminUserKeys.pending(epoch)`이다. `meta.sessionVersion`으로 QueryCache의 이전 세션 오류도 격리한다. UI는 `useSessionScope()`의 현재 epoch와 같은 options로 구독한다.
 
@@ -92,7 +95,7 @@ Query signal은 HTTP GET까지 전달한다. Router request.signal은 자동으�
 
 root session middleware가 먼저 me를 확인하고 child access middleware가 검사한 뒤 next를 호출한다. 이후 Loader는 병렬로 실행될 수 있다. 각 보호 Loader/Action도 `requireAccess`를 호출하며 유효한 context/epoch 없이 HTTP를 시작하지 않는다. 부모 Loader의 실행 순서를 가정하지 않는다.
 
-| 상태 | Exam | 관리자 | AI Lab (/ai) | 상태 페이지/공개 인증 |
+| 상태 | Exam / MOTIFIN (`/motifin/*`) | 관리자 (`/admin/users`) | AI Lab (`/ai`) | 상태 페이지/공개 인증 |
 | --- | --- | --- | --- | --- |
 | anonymous | login + returnTo | login + returnTo | login + returnTo | 상태 페이지는 login; 인증 폼 허용 |
 | pending member | pending | pending | 403 차단 | pending |
@@ -103,7 +106,7 @@ root session middleware가 먼저 me를 확인하고 child access middleware가 
 
 홈/404는 항상 public이다. me 네트워크 오류는 public 콘텐츠와 폼을 허용하며 보호 route는 error boundary로 차단한다. auth POST는 me 장애로 막지 않는다. logout은 public-only guard 하위에 두지 않는다.
 
-복귀 주소는 `/login?returnTo=...`로 전달한다. `safeReturnTo`는 URL parser로 같은 origin과 허용된 `/`, `/exam`, `/admin/users`만 받아들인다. 외부 URL, 역슬래시, 이중 slash, 인증/상태 순환, 인코딩 우회는 `/exam`으로 fallback한다. POST 응답의 승인 상태가 복귀 주소보다 우선한다.
+복귀 주소는 `/login?returnTo=...`로 전달한다. `safeReturnTo`는 URL parser로 같은 origin과 허용된 `/`, `/exam`, `/admin/users`, `/ai`, `/motifin/{import,review,spending,analysis,schedule,security,transactions}`만 받아들인다. 외부 URL, 역슬래시, 이중 slash, 인증/상태 순환, 인코딩 우회는 `/exam`으로 fallback한다. POST 응답의 승인 상태가 복귀 주소보다 우선한다.
 
 `LiveAccessBoundary`는 middleware 뒤의 얇은 Query observer이다. 진입 후 권한 상실이나 인증 오류에도 즉시 보호 콘텐츠를 숨기며, 기능별 5개 guard의 중복 본문을 통합했다.
 

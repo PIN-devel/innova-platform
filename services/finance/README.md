@@ -24,7 +24,7 @@ Innova 플랫폼의 개인 금융(MOTIFIN) 마이크로서비스입니다. Cloud
 ## 환경 변수
 `.env.example`을 복사하여 `.env`를 생성합니다.
 - `DATABASE_URL`: `innova_finance` 연결 문자열
-- `AUTH_SERVICE_URL`: Auth 마이크로서비스(`innova-auth-api`) 기본 URL (예: 로컬 `http://127.0.0.1:3001`)
+- `AUTH_SERVICE_URL`: Auth 마이크로서비스(`innova-auth-api`) 기본 URL (예: 로컬 `http://127.0.0.1:8081`)
 - `JWT_SECRET`: Auth 서비스와 동일한 값 (32자 이상)
 - `FINANCE_RAW_ENCRYPTION_KEY`, `FINANCE_PDF_PASSWORD_KEYRING`, `FINANCE_PDF_PASSWORD_ACTIVE_KEY_VERSION`: 금융 전용 암호화 키
 - `FINANCE_ALLOWED_ORIGINS`: 변경 요청을 허용할 정확한 Origin 목록(쉼표 구분, 와일드카드 금지)

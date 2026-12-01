@@ -11,6 +11,8 @@ import {
   createCachedUserLookup,
   createRuntimeCacheStore,
   invalidInput,
+  READINESS_TIMEOUT_MS,
+  runReadinessCheck,
   type CacheStore,
   type DeadLetterSink,
 } from "@innova/auth-kit";
@@ -19,7 +21,6 @@ import { createUserLookup, type UserLookup } from "./db/users.js";
 import { createCachedExamRepository, createExamRepository, type ExamRepository } from "./db/exam.js";
 import { createCurriculumReadRepository, type CurriculumReadRepository } from "./db/curriculum-read.js";
 import { createRuntimeCurriculumAssetReader, type CurriculumAssetReader } from "./curriculum-assets.js";
-import { READINESS_TIMEOUT_MS, runReadinessCheck } from "./readiness.js";
 import { examRoutes } from "./routes/exam.js";
 import { curriculumRoutes } from "./routes/curriculum.js";
 import { internalEventRoutes } from "./routes/internal-events.js";

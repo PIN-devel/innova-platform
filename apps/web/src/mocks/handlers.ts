@@ -14,7 +14,7 @@ import {
 } from "@innova/contracts";
 import type { ApiErrorCode, AuthUser, ExamBankRecord, ValidationErrorDetail } from "@innova/contracts";
 import { http, HttpResponse } from "msw";
-import { CurriculumAnswerSubmissionSchema, toCurriculumQuizQuestion, gradeCurriculumAnswer } from "@innova/contracts";
+import { CurriculumAnswerSubmissionSchema, CurriculumIdSchema, toCurriculumQuizQuestion, gradeCurriculumAnswer } from "@innova/contracts";
 import { mockCurriculum } from "./curriculum.ts";
 
 const seedBank = ExamBankSchema.parse({
@@ -25,9 +25,10 @@ const seedBank = ExamBankSchema.parse({
   notes: "Synthetic content for exercising the Exam Drill interface.",
   concepts: Array.from({ length: 20 }, (_, index) => {
     const task = Math.floor(index / 2) + 1;
+    const chapter = ((task - 1) % 4) + 1;
     return {
       id: `mock-concept-${index + 1}`,
-      chapter: task,
+      chapter,
       deck: "Synthetic sample",
       term: `Sample concept ${index + 1}`,
       definition: `Synthetic definition for sample concept ${index + 1}.`,
@@ -43,9 +44,10 @@ const seedBank = ExamBankSchema.parse({
   }),
   scenarios: Array.from({ length: 10 }, (_, index) => {
     const task = index + 1;
+    const chapter = ((task - 1) % 4) + 1;
     return {
       id: `mock-scenario-${task}`,
-      chapter: task,
+      chapter,
       stem: `Synthetic scenario ${task}: choose the placeholder response for this sample task.`,
       choices: ["Sample response A", "Sample response B", "Sample response C"],
       answerIndex: 0,
@@ -55,9 +57,12 @@ const seedBank = ExamBankSchema.parse({
   }),
 });
 
-const banks = new Map<string, ExamBankRecord>([
-  ["aws-sap", ExamBankRecordSchema.parse({ id: "aws-sap", bank: seedBank })],
-]);
+const createInitialBanks = () =>
+  new Map<string, ExamBankRecord>([
+    ["aws-sap", ExamBankRecordSchema.parse({ id: "aws-sap", bank: seedBank })],
+  ]);
+
+let banks = createInitialBanks();
 
 const headers = { "Cache-Control": "no-store", "Vary": "Cookie" };
 
@@ -74,6 +79,7 @@ let currentMockUser: AuthUser | null = null;
 export function resetAuthMock(seedUsers: MockCredential[] = [{ user: defaultMockUser, password: "password123" }]) {
   mockUsers = new Map(seedUsers.map(({ user, password }) => [user.email, { user: { ...user }, password }]));
   currentMockUser = null;
+  banks = createInitialBanks();
 }
 
 resetAuthMock();
@@ -92,6 +98,9 @@ function curriculumAccess() {
   if (currentMockUser.approvalStatus === "rejected") return apiError(403, "SIGNUP_REJECTED", "Signup request was rejected");
   if (currentMockUser.approvalStatus !== "approved") return apiError(403, "APPROVAL_PENDING", "Account approval is pending");
 }
+function validCurriculumIds(...values: unknown[]) {
+  return values.every((value) => CurriculumIdSchema.safeParse(value).success);
+}
 function mockChapter(subject: unknown, chapter: unknown) {
   return subject === mockCurriculum.subject.id && chapter === mockCurriculum.chapters[0].id;
 }
@@ -99,21 +108,24 @@ function mockChapter(subject: unknown, chapter: unknown) {
 export const handlers = [
   ...createFinanceRawHandlers(() => currentMockUser,password=>!!currentMockUser&&mockUsers.get(currentMockUser.email)?.password===password),
   http.get("*/api/curriculum/subjects", () => curriculumAccess() ?? HttpResponse.json({ subjects: [mockCurriculum.subject] }, { headers })),
-  http.get("*/api/curriculum/subjects/:subjectId", ({ params }) => curriculumAccess() ?? (params.subjectId === mockCurriculum.subject.id ? HttpResponse.json(mockCurriculum.subject, { headers }) : apiError(404, "NOT_FOUND", "Curriculum Subject not found"))),
-  http.get("*/api/curriculum/subjects/:subjectId/chapters", ({ params }) => curriculumAccess() ?? (params.subjectId === mockCurriculum.subject.id ? HttpResponse.json({ subject: mockCurriculum.subject, chapters: mockCurriculum.chapters }, { headers }) : apiError(404, "NOT_FOUND", "Curriculum Subject not found"))),
+  http.get("*/api/curriculum/subjects/:subjectId", ({ params }) => curriculumAccess() ?? (!validCurriculumIds(params.subjectId) ? apiError(400, "INVALID_INPUT", "Invalid Curriculum identifier") : params.subjectId === mockCurriculum.subject.id ? HttpResponse.json(mockCurriculum.subject, { headers }) : apiError(404, "NOT_FOUND", "Curriculum Subject not found"))),
+  http.get("*/api/curriculum/subjects/:subjectId/chapters", ({ params }) => curriculumAccess() ?? (!validCurriculumIds(params.subjectId) ? apiError(400, "INVALID_INPUT", "Invalid Curriculum identifier") : params.subjectId === mockCurriculum.subject.id ? HttpResponse.json({ subject: mockCurriculum.subject, chapters: mockCurriculum.chapters }, { headers }) : apiError(404, "NOT_FOUND", "Curriculum Subject not found"))),
   http.get("*/api/curriculum/subjects/:subjectId/chapters/:chapterId", ({ params }) => {
     const denied = curriculumAccess(); if (denied) return denied;
+    if (!validCurriculumIds(params.subjectId, params.chapterId)) return apiError(400, "INVALID_INPUT", "Invalid Curriculum identifier");
     if (!mockChapter(params.subjectId, params.chapterId)) return apiError(404, "NOT_FOUND", "Curriculum Chapter not found");
     const chapter = mockCurriculum.chapters[0]!;
     return HttpResponse.json({ subject: mockCurriculum.subject, chapter, sections: mockCurriculum.sections, sourceBlocks: chapter.readingOrder!.map((id) => mockCurriculum.sourceBlocks.find((b) => b.id === id)), knowledgePoints: mockCurriculum.knowledgePoints }, { headers });
   }),
   http.get("*/api/curriculum/subjects/:subjectId/chapters/:chapterId/quiz", ({ params }) => {
     const denied = curriculumAccess(); if (denied) return denied;
+    if (!validCurriculumIds(params.subjectId, params.chapterId)) return apiError(400, "INVALID_INPUT", "Invalid Curriculum identifier");
     if (!mockChapter(params.subjectId, params.chapterId)) return apiError(404, "NOT_FOUND", "Curriculum Chapter not found");
     return HttpResponse.json({ subjectId: params.subjectId, chapterId: params.chapterId, questions: mockCurriculum.questions.map(toCurriculumQuizQuestion) }, { headers });
   }),
   http.post("*/api/curriculum/subjects/:subjectId/chapters/:chapterId/questions/:questionId/grade", async ({ params, request }) => {
     const denied = curriculumAccess(); if (denied) return denied;
+    if (!validCurriculumIds(params.subjectId, params.chapterId, params.questionId)) return apiError(400, "INVALID_INPUT", "Invalid Curriculum identifier");
     if (!mockChapter(params.subjectId, params.chapterId)) return apiError(404, "NOT_FOUND", "Curriculum Chapter not found");
     const question = mockCurriculum.questions.find((q) => q.id === params.questionId);
     if (!question) return apiError(404, "NOT_FOUND", "Curriculum Question not found");
@@ -123,7 +135,11 @@ export const handlers = [
       return HttpResponse.json(gradeCurriculumAnswer(question, parsed.data), { headers });
     } catch { return apiError(400, "INVALID_INPUT", "Answer does not match the question"); }
   }),
-  http.get("*/api/curriculum/subjects/:subjectId/chapters/:chapterId/blocks/:blockId/assets/:index", () => curriculumAccess() ?? apiError(404, "NOT_FOUND", "Private asset is unavailable in this runtime")),
+  http.get("*/api/curriculum/subjects/:subjectId/chapters/:chapterId/blocks/:blockId/assets/:index", ({ params }) => {
+    const denied = curriculumAccess(); if (denied) return denied;
+    if (!validCurriculumIds(params.subjectId, params.chapterId, params.blockId)) return apiError(400, "INVALID_INPUT", "Invalid Curriculum identifier");
+    return apiError(404, "NOT_FOUND", "Private asset is unavailable in this runtime");
+  }),
   http.post("*/api/auth/signup", async ({ request }) => {
     let body: unknown;
     try { body = await request.json(); } catch { return apiError(400, "INVALID_INPUT", "Invalid signup input"); }
@@ -229,6 +245,7 @@ export const handlers = [
     if (!currentMockUser) return apiError(401, "UNAUTHORIZED", "Authentication required");
     if (currentMockUser.approvalStatus === "rejected") return apiError(403, "SIGNUP_REJECTED", "Signup request was rejected");
     if (currentMockUser.role !== "admin") return apiError(403, "FORBIDDEN", "Administrator access required");
+    if (currentMockUser.approvalStatus !== "approved") return apiError(403, "APPROVAL_PENDING", "Account approval is pending");
 
     let payload: unknown;
     try {

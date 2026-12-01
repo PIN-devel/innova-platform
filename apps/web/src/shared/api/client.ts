@@ -48,9 +48,18 @@ async function request<T>(path: string, init: RequestInit = {}, format: "json" |
 
   if(response.ok && format === "blob") return await response.blob() as T;
   const contentType = response.headers.get("content-type");
-  const data = contentType?.includes("application/json")
-    ? await response.json()
-    : await response.text();
+  const requestId = response.headers.get("X-Request-Id") ?? undefined;
+  const rawText = await response.text();
+  let data: unknown = rawText;
+  let invalidJson = false;
+  if (contentType?.includes("application/json")) {
+    try {
+      data = rawText ? JSON.parse(rawText) : null;
+    } catch {
+      invalidJson = true;
+      data = rawText;
+    }
+  }
 
   if (!response.ok) {
     const parsedError = apiErrorResponseSchema.safeParse(data);
@@ -58,7 +67,11 @@ async function request<T>(path: string, init: RequestInit = {}, format: "json" |
     const message = payloadMessage ||
       (typeof data === "string" && data) ||
       `Request failed with status ${response.status}`;
-    throw new ApiError(message, response.status, data, response.headers.get("X-Request-Id") ?? undefined);
+    throw new ApiError(message, response.status, data, requestId);
+  }
+
+  if (invalidJson) {
+    throw new ApiError("Invalid JSON response", response.status, data, requestId);
   }
 
   return data as T;

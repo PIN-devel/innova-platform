@@ -62,7 +62,7 @@ async function renderRoute(path, user) {
   return html;
 }
 
-test("safeReturnTo allows /ai and post-auth path preserves /ai for admin", () => {
+test("safeReturnTo allows /ai and post-auth path requires approved admin for /ai", () => {
   assert.equal(safeReturnTo("/ai"), "/ai");
 
   const admin = {
@@ -70,6 +70,12 @@ test("safeReturnTo allows /ai and post-auth path preserves /ai for admin", () =>
     email: "admin@example.com",
     role: "admin",
     approvalStatus: "approved",
+  };
+  const pendingAdmin = {
+    id: "admin-2",
+    email: "pending-admin@example.com",
+    role: "admin",
+    approvalStatus: "pending",
   };
   const member = {
     id: "member-1",
@@ -79,10 +85,12 @@ test("safeReturnTo allows /ai and post-auth path preserves /ai for admin", () =>
   };
 
   assert.equal(getPostAuthPath(admin, "/ai"), "/ai");
+  assert.equal(getPostAuthPath(pendingAdmin, "/ai"), "/approval-pending");
+  assert.equal(getPostAuthPath(pendingAdmin, "/admin/users"), "/admin/users");
   assert.equal(getPostAuthPath(member, "/ai"), "/ai");
 });
 
-test("admin user sees AI Lab in primary nav and can view /ai page", async () => {
+test("admin user sees AI Lab and MOTIFIN on home and can view /ai page", async () => {
   const admin = {
     id: "admin-1",
     email: "admin@example.com",
@@ -92,6 +100,8 @@ test("admin user sees AI Lab in primary nav and can view /ai page", async () => 
 
   const homeHtml = await renderRoute("/", admin);
   assert.match(homeHtml, /href="\/ai"/);
+  assert.match(homeHtml, /href="\/motifin\/review"/);
+  assert.match(homeHtml, /MOTIFIN →/);
   assert.match(homeHtml, /AI Lab/);
   assert.match(homeHtml, /AI Lab \(PoC\) →/);
 
@@ -103,6 +113,28 @@ test("admin user sees AI Lab in primary nav and can view /ai page", async () => 
   assert.match(aiHtml, /대화 초기화/);
   assert.match(aiHtml, /메시지를 입력하세요/);
   assert.doesNotMatch(aiHtml, /403 Forbidden/);
+});
+
+test("pending admin does not see AI Lab nav/card and gets 403 Forbidden on /ai", async () => {
+  const pendingAdmin = {
+    id: "admin-2",
+    email: "pending-admin@example.com",
+    role: "admin",
+    approvalStatus: "pending",
+  };
+
+  const homeHtml = await renderRoute("/", pendingAdmin);
+  assert.match(homeHtml, /href="\/motifin\/review"/);
+  assert.match(homeHtml, /href="\/admin\/users"/);
+  assert.doesNotMatch(homeHtml, /href="\/ai"/);
+  assert.doesNotMatch(homeHtml, /AI Lab \(PoC\) →/);
+
+  const aiHtml = await renderRoute("/ai", pendingAdmin);
+  assert.match(aiHtml, /접근 권한이 없습니다 \(403 Forbidden\)/);
+  assert.match(aiHtml, /AI Lab \(K-EXAONE 2\.5 PoC\)은 승인된 관리자만 이용할 수 있습니다\./);
+  assert.match(aiHtml, /<a\b[^>]*href="\/admin\/users"[^>]*>사용자 승인 열기<\/a>/);
+  assert.match(aiHtml, /<a\b[^>]*href="\/approval-pending"[^>]*>승인 대기 안내<\/a>/);
+  assert.doesNotMatch(aiHtml, /k-exaone_v2\.5/);
 });
 
 test("non-admin (member) user does not see AI Lab nav and gets 403 Forbidden screen on /ai", async () => {

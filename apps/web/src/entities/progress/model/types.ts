@@ -1,7 +1,7 @@
 import type { ExerciseType, SessionKind } from "@/entities/bank";
 
 export type NoteProgress = {
-  lastResult: "correct" | "wrong" | "hint" | "nearMiss" | null;
+  lastResult: "correct" | "wrong" | "hint" | null;
   streakWrong: number;
   nextDue: string;
   mastery: number;
@@ -37,21 +37,6 @@ export type FinishedSession = {
   endedAt: string;
   durationSec: number;
   answers: SessionAnswer[];
-};
-
-export type SessionLog = {
-  sessionId: string;
-  kind: SessionKind;
-  startedAt: string;
-  endedAt: string;
-  answers: Array<{
-    id: string;
-    type: ExerciseType;
-    correct: boolean;
-    noteResults?: NoteResult[];
-    given: string;
-    ms: number;
-  }>;
 };
 
 export type DailyGoalMin = 5 | 15;

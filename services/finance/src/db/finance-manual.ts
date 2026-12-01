@@ -4,7 +4,7 @@ import type {createDatabase} from './client.js';
 import type {RawCipher} from '../finance-raw-crypto.js';
 import {financeManualTransactions as records,financeTransactionOperations as operations,financeClassificationWorkspaces as classes} from './schema.js';
 import {financeRevision,acquireFinanceScope} from './finance-write-scope.js';
-import {AppError,invalidInput} from '../errors.js';
+import {AppError,invalidInput} from '@innova/auth-kit';
 export const manualAad=(owner:string,id:string,revision:number)=>JSON.stringify(['finance-manual',1,owner,id,revision]);
 export interface FinanceManualRepository {list(owner:string):Promise<ManualTransaction[]>;save(owner:string,input:ManualSave):Promise<ManualTransaction>}
 export function createFinanceManualRepository(db:ReturnType<typeof createDatabase>,cipher:RawCipher,fingerprint:(owner:string,value:unknown)=>string):FinanceManualRepository {

@@ -50,6 +50,9 @@ async function router(c, path = "/") {
 }
 async function signIn(c, user = admin) { await authenticate(c, "login", { email: user.email, password: "password123" }); }
 function form(fields) { const f = new FormData(); Object.entries(fields).forEach(([k,v]) => f.set(k,v)); return f; }
+const syntheticConcept = (id, term = id) => ({ id, chapter: 1, deck: "synthetic", term, definition: "synthetic definition", rationale: "synthetic rationale" });
+const syntheticScenario = (id, stem = id) => ({ id, chapter: 1, stem, choices: ["a", "b", "c"], answerIndex: 0, rationale: "synthetic rationale" });
+const syntheticBank = (subject, concepts = [], scenarios = []) => ({ schema: "sap-drill-bank.v1", subject, source: "synthetic", generatedAt: "2026-10-02", concepts, scenarios });
 
 test("middleware guards direct entry for every role/approval combination before protected loaders", async () => {
   for (const [user, examPath, adminPath] of [
@@ -140,7 +143,7 @@ test("auth commands reject overlap and a late login cannot overwrite the next se
 test("navigation cancellation shares a query without cancelling other consumers", async () => {
   const c = client(); await signIn(c); const r = await router(c);
   const started = Promise.withResolvers(), release = Promise.withResolvers(); let signal;
-  server.use(http.get("*/api/exam/banks/default", async ({ request }) => { signal = request.signal; started.resolve(); await release.promise; return HttpResponse.json({ id: "aws-sap", bank: { subject: "synthetic", concepts: [], scenarios: [] } }); }));
+  server.use(http.get("*/api/exam/banks/default", async ({ request }) => { signal = request.signal; started.resolve(); await release.promise; return HttpResponse.json({ id: "aws-sap", bank: syntheticBank("synthetic", [syntheticConcept("c1")]) }); }));
   const navigation = r.navigate("/exam"); await started.promise;
   const shared = c.query(examBankQuery("aws-sap", getSessionVersion(c)));
   await r.navigate("/"); assert.equal(signal.aborted, false);
@@ -154,7 +157,7 @@ test("URL canonicalization, history restoration and missing-bank retry use route
   await r.navigate("/exam?view=units"); await r.navigate("/exam?view=review"); await r.navigate(-1);
   assert.equal(r.state.location.search, "?view=units");
   await r.navigate("/exam?bank=missing"); assert.ok(r.state.errors);
-  server.use(http.get("*/api/exam/banks/missing", () => HttpResponse.json({ id: "missing", bank: { subject: "synthetic", concepts: [], scenarios: [] } })));
+  server.use(http.get("*/api/exam/banks/missing", () => HttpResponse.json({ id: "missing", bank: syntheticBank("synthetic", [syntheticConcept("c1")]) })));
   await r.revalidate(); assert.equal(r.state.errors, null);
   assert.equal(examLocation(new URL("https://example.com/exam?view=lesson")).view, "home");
   for (const value of ["//evil.test", "/\\evil.test", "https://evil.test", "/login", "/signup-rejected", "/%2f%2fevil.test"]) assert.equal(safeReturnTo(value), "/exam");
@@ -191,7 +194,7 @@ test("an old pending GET cannot overwrite a successful admin decision", async ()
 test("late protected GET after account transition cannot refill a new session", async () => {
   const c = client(); await signIn(c); const r = await router(c);
   const started = Promise.withResolvers(), release = Promise.withResolvers();
-  server.use(http.get("*/api/exam/banks/default", async () => { started.resolve(); await release.promise; return HttpResponse.json({ id: "aws-sap", bank: { subject: "old account", concepts: [], scenarios: [] } }); }));
+  server.use(http.get("*/api/exam/banks/default", async () => { started.resolve(); await release.promise; return HttpResponse.json({ id: "aws-sap", bank: syntheticBank("old account", [syntheticConcept("c1")]) }); }));
   const oldEpoch = getSessionVersion(c), navigation = r.navigate("/exam"); await started.promise;
   const { cacheAuthenticatedUser } = await vite.ssrLoadModule("/src/features/auth/clear-protected-queries.ts");
   cacheAuthenticatedUser(c, { ...member, approvalStatus: "approved" }); release.resolve(); await navigation;
@@ -246,9 +249,6 @@ test("route refresh invalidates only the requested domain while middleware still
   assert.equal(c.getQueryState(examKey).isInvalidated, false);
 });
 
-const syntheticConcept = (id, term = id) => ({ id, chapter: 1, deck: "synthetic", term, definition: "synthetic definition", rationale: "synthetic rationale" });
-const syntheticScenario = (id, stem = id) => ({ id, chapter: 1, stem, choices: ["a", "b", "c"], answerIndex: 0, rationale: "synthetic rationale" });
-const syntheticBank = (subject, concepts, scenarios = []) => ({ schema: "sap-drill-bank.v1", subject, source: "synthetic", generatedAt: "2026-10-02", concepts, scenarios });
 function importForm(bank, mode = "replace") {
   const f = new FormData();
   f.set("file", new File([JSON.stringify(bank)], "synthetic.json", { type: "application/json" }));

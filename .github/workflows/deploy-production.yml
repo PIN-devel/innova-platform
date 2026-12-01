@@ -28,7 +28,7 @@ jobs:
       frontend: ${{ steps.filter.outputs.frontend }}
     steps:
       - name: Checkout repository
-        uses: actions/checkout@v6
+        uses: actions/checkout@v7
 
       - name: Paths Filter
         uses: dorny/paths-filter@v4
@@ -44,9 +44,9 @@ jobs:
               - 'package.json'
               - 'pnpm-lock.yaml'
               - 'pnpm-workspace.yaml'
+              - '.node-version'
               - '.github/workflows/deploy-production.yml'
               - '.github/scripts/**'
-              - '!services/auth/**/*.md'
               - '!**/*.md'
               - '!docs/**'
             learning:
@@ -56,9 +56,9 @@ jobs:
               - 'package.json'
               - 'pnpm-lock.yaml'
               - 'pnpm-workspace.yaml'
+              - '.node-version'
               - '.github/workflows/deploy-production.yml'
               - '.github/scripts/**'
-              - '!services/learning/**/*.md'
               - '!**/*.md'
               - '!docs/**'
             finance:
@@ -68,9 +68,9 @@ jobs:
               - 'package.json'
               - 'pnpm-lock.yaml'
               - 'pnpm-workspace.yaml'
+              - '.node-version'
               - '.github/workflows/deploy-production.yml'
               - '.github/scripts/**'
-              - '!services/finance/**/*.md'
               - '!**/*.md'
               - '!docs/**'
             ai:
@@ -80,9 +80,9 @@ jobs:
               - 'package.json'
               - 'pnpm-lock.yaml'
               - 'pnpm-workspace.yaml'
+              - '.node-version'
               - '.github/workflows/deploy-production.yml'
               - '.github/scripts/**'
-              - '!services/ai/**/*.md'
               - '!**/*.md'
               - '!docs/**'
             gateway:
@@ -92,7 +92,6 @@ jobs:
               - 'pnpm-workspace.yaml'
               - '.github/workflows/deploy-production.yml'
               - '.github/scripts/**'
-              - '!apps/api-gateway/**/*.md'
               - '!**/*.md'
               - '!docs/**'
             frontend:
@@ -102,8 +101,8 @@ jobs:
               - 'package.json'
               - 'pnpm-lock.yaml'
               - 'pnpm-workspace.yaml'
+              - '.node-version'
               - '.github/workflows/deploy-production.yml'
-              - '!apps/web/**/*.md'
               - '!**/*.md'
               - '!docs/**'
 
@@ -132,7 +131,7 @@ jobs:
       INTERNAL_EVENT_TOKEN: ${{ secrets.INTERNAL_EVENT_TOKEN }}
     steps:
       - name: Checkout repository
-        uses: actions/checkout@v6
+        uses: actions/checkout@v7
 
       - name: Check deployment configuration
         id: check_config
@@ -282,7 +281,7 @@ jobs:
       INTERNAL_EVENT_TOKEN: ${{ secrets.INTERNAL_EVENT_TOKEN }}
     steps:
       - name: Checkout repository
-        uses: actions/checkout@v6
+        uses: actions/checkout@v7
 
       - name: Check deployment configuration
         id: check_config
@@ -445,7 +444,7 @@ jobs:
       INTERNAL_EVENT_TOKEN: ${{ secrets.INTERNAL_EVENT_TOKEN }}
     steps:
       - name: Checkout repository
-        uses: actions/checkout@v6
+        uses: actions/checkout@v7
 
       - name: Check deployment configuration
         id: check_config
@@ -612,7 +611,7 @@ jobs:
       INTERNAL_EVENT_TOKEN: ${{ secrets.INTERNAL_EVENT_TOKEN }}
     steps:
       - name: Checkout repository
-        uses: actions/checkout@v6
+        uses: actions/checkout@v7
 
       - name: Check deployment configuration
         id: check_config
@@ -764,7 +763,7 @@ jobs:
       ALLOWED_ORIGINS: ${{ vars.ALLOWED_ORIGINS || secrets.ALLOWED_ORIGINS }}
     steps:
       - name: Checkout repository
-        uses: actions/checkout@v6
+        uses: actions/checkout@v7
 
       - name: Validate APISIX Gateway configuration
         run: sh apps/api-gateway/scripts/validate-config.sh
@@ -890,7 +889,7 @@ jobs:
           echo "Production Cloud Run Gateway URL: ${GATEWAY_URL}"
           echo "### 🚀 Production Gateway Deployed!" >> "$GITHUB_STEP_SUMMARY"
           echo "- **Cloud Run URL:** ${GATEWAY_URL}" >> "$GITHUB_STEP_SUMMARY"
-          echo "- **Health Check:** ${GATEWAY_URL}/api/health" >> "$GITHUB_STEP_SUMMARY"
+          echo "- **Health Check:** ${GATEWAY_URL}/health" >> "$GITHUB_STEP_SUMMARY"
           echo "- **Image:** \`${IMAGE_URI}\`" >> "$GITHUB_STEP_SUMMARY"
 
   deploy-frontend:
@@ -913,7 +912,7 @@ jobs:
       WIF_SERVICE_ACCOUNT: ${{ secrets.WIF_SERVICE_ACCOUNT }}
     steps:
       - name: Checkout repository
-        uses: actions/checkout@v6
+        uses: actions/checkout@v7
 
       - name: Check deployment configuration
         id: check_config

@@ -1,9 +1,8 @@
 import {createHash} from 'node:crypto';
-import {AUTH_COOKIE_NAME} from '../auth.js';
+import {AUTH_COOKIE_NAME,AppError,invalidInput} from '@innova/auth-kit';
 import type { FastifyInstance, FastifyRequest } from "fastify";
 import { financeRawImportSchema, financeRawResultSchema, financeRawFilesSchema, financeRawReadbackSchema } from "@innova/contracts";
 import type { FinanceRawRepository } from "../db/finance-raw.js";
-import { AppError, invalidInput } from "../errors.js";
 
 export async function financeRawRoutes(app: FastifyInstance, { repository, requireAuth, allowedOrigins }: {
   repository: FinanceRawRepository; requireAuth: (request: FastifyRequest) => Promise<void>; allowedOrigins: string[];

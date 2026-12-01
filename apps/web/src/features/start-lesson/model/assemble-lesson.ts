@@ -289,11 +289,3 @@ export function recommendLesson(
   const lowest = chapterScores.sort((a, b) => a.mastery - b.mastery)[0];
   return { chapter: lowest?.chapter ?? 1 };
 }
-
-export function pickPrimaryDeck(concepts: ConceptNote[]): string {
-  const counts = new Map<string, number>();
-  for (const concept of concepts) {
-    counts.set(concept.deck, (counts.get(concept.deck) ?? 0) + 1);
-  }
-  return [...counts.entries()].sort((a, b) => b[1] - a[1])[0]?.[0] ?? "혼동짝";
-}

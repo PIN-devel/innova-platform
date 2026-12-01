@@ -2,7 +2,7 @@ import type { AuthUser } from "@innova/contracts";
 
 export function getPostAuthPath(user: AuthUser, requestedPath = "/exam") {
   if (user.approvalStatus === "rejected") return "/signup-rejected";
-  if (user.approvalStatus === "pending" && !(user.role === "admin" && (requestedPath.startsWith("/admin/") || requestedPath === "/ai"))) {
+  if (user.approvalStatus === "pending" && !(user.role === "admin" && requestedPath.startsWith("/admin/"))) {
     return "/approval-pending";
   }
   return requestedPath;

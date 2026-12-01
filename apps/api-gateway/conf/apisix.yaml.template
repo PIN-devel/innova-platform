@@ -30,7 +30,7 @@ routes:
       nodes:
         "${UPSTREAM_AUTH_HOST}:${UPSTREAM_AUTH_PORT}": 1
       tls:
-        verify: false
+        verify: true
       timeout:
         connect: 60
         send: 60
@@ -75,9 +75,6 @@ routes:
                    local new_cookie = cookie;
                    if not ngx.re.find(cookie, '(?:^|;\\\\s*)innova_auth=', 'jo') then
                      new_cookie = new_cookie .. '; innova_auth=' .. m[1];
-                   end
-                   if not ngx.re.find(cookie, '(?:^|;\\\\s*)exam_drill_auth=', 'jo') then
-                     new_cookie = new_cookie .. '; exam_drill_auth=' .. m[1];
                    end
                    if new_cookie ~= cookie then
                      ngx.req.set_header('Cookie', new_cookie);
@@ -161,7 +158,7 @@ routes:
                local new_cookies = {};
                for _, sc in ipairs(set_cookies) do
                  table.insert(new_cookies, sc);
-                 local m, err = ngx.re.match(sc, '^(?:innova_auth|exam_drill_auth)=([^;]*)', 'jo');
+                 local m, err = ngx.re.match(sc, '^innova_auth=([^;]*)', 'jo');
                  if m and m[1] then
                    local session_cookie;
                    if m[1] == '' or string.find(sc, 'Max%-Age=0') or string.find(sc, '1970') then
@@ -187,7 +184,7 @@ routes:
       nodes:
         "${UPSTREAM_FINANCE_HOST}:${UPSTREAM_FINANCE_PORT}": 1
       tls:
-        verify: false
+        verify: true
       timeout:
         connect: 60
         send: 60
@@ -232,9 +229,6 @@ routes:
                    local new_cookie = cookie;
                    if not ngx.re.find(cookie, '(?:^|;\\\\s*)innova_auth=', 'jo') then
                      new_cookie = new_cookie .. '; innova_auth=' .. m[1];
-                   end
-                   if not ngx.re.find(cookie, '(?:^|;\\\\s*)exam_drill_auth=', 'jo') then
-                     new_cookie = new_cookie .. '; exam_drill_auth=' .. m[1];
                    end
                    if new_cookie ~= cookie then
                      ngx.req.set_header('Cookie', new_cookie);
@@ -318,7 +312,7 @@ routes:
                local new_cookies = {};
                for _, sc in ipairs(set_cookies) do
                  table.insert(new_cookies, sc);
-                 local m, err = ngx.re.match(sc, '^(?:innova_auth|exam_drill_auth)=([^;]*)', 'jo');
+                 local m, err = ngx.re.match(sc, '^innova_auth=([^;]*)', 'jo');
                  if m and m[1] then
                    local session_cookie;
                    if m[1] == '' or string.find(sc, 'Max%-Age=0') or string.find(sc, '1970') then
@@ -344,7 +338,7 @@ routes:
       nodes:
         "${UPSTREAM_AI_HOST}:${UPSTREAM_AI_PORT}": 1
       tls:
-        verify: false
+        verify: true
       timeout:
         connect: 60
         send: 600
@@ -389,9 +383,6 @@ routes:
                    local new_cookie = cookie;
                    if not ngx.re.find(cookie, '(?:^|;\\\\s*)innova_auth=', 'jo') then
                      new_cookie = new_cookie .. '; innova_auth=' .. m[1];
-                   end
-                   if not ngx.re.find(cookie, '(?:^|;\\\\s*)exam_drill_auth=', 'jo') then
-                     new_cookie = new_cookie .. '; exam_drill_auth=' .. m[1];
                    end
                    if new_cookie ~= cookie then
                      ngx.req.set_header('Cookie', new_cookie);
@@ -475,7 +466,7 @@ routes:
                local new_cookies = {};
                for _, sc in ipairs(set_cookies) do
                  table.insert(new_cookies, sc);
-                 local m, err = ngx.re.match(sc, '^(?:innova_auth|exam_drill_auth)=([^;]*)', 'jo');
+                 local m, err = ngx.re.match(sc, '^innova_auth=([^;]*)', 'jo');
                  if m and m[1] then
                    local session_cookie;
                    if m[1] == '' or string.find(sc, 'Max%-Age=0') or string.find(sc, '1970') then
@@ -502,7 +493,7 @@ routes:
       nodes:
         "${UPSTREAM_LEARNING_HOST}:${UPSTREAM_LEARNING_PORT}": 1
       tls:
-        verify: false
+        verify: true
       timeout:
         connect: 60
         send: 60
@@ -547,9 +538,6 @@ routes:
                    local new_cookie = cookie;
                    if not ngx.re.find(cookie, '(?:^|;\\\\s*)innova_auth=', 'jo') then
                      new_cookie = new_cookie .. '; innova_auth=' .. m[1];
-                   end
-                   if not ngx.re.find(cookie, '(?:^|;\\\\s*)exam_drill_auth=', 'jo') then
-                     new_cookie = new_cookie .. '; exam_drill_auth=' .. m[1];
                    end
                    if new_cookie ~= cookie then
                      ngx.req.set_header('Cookie', new_cookie);
@@ -633,7 +621,7 @@ routes:
                local new_cookies = {};
                for _, sc in ipairs(set_cookies) do
                  table.insert(new_cookies, sc);
-                 local m, err = ngx.re.match(sc, '^(?:innova_auth|exam_drill_auth)=([^;]*)', 'jo');
+                 local m, err = ngx.re.match(sc, '^innova_auth=([^;]*)', 'jo');
                  if m and m[1] then
                    local session_cookie;
                    if m[1] == '' or string.find(sc, 'Max%-Age=0') or string.find(sc, '1970') then

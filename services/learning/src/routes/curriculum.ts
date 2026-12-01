@@ -12,7 +12,7 @@ import type { FastifyPluginAsync, FastifyRequest, FastifyReply } from "fastify";
 import type { CurriculumReadRepository } from "../db/curriculum-read.js";
 import { CurriculumReadingOrderError } from "../db/curriculum-read.js";
 import type { CurriculumAssetReader } from "../curriculum-assets.js";
-import { AppError, invalidInput } from "../errors.js";
+import { AppError, invalidInput } from "@innova/auth-kit";
 
 type Params = { subjectId: string; chapterId: string; questionId: string; blockId: string; index: string };
 
@@ -50,18 +50,26 @@ export const curriculumRoutes: FastifyPluginAsync<{
     return detail;
   };
 
+  const requireChapterReadable = async (subjectId: string, chapterId: string) => {
+    const readable = repository.verifyChapterReadable
+      ? await repository.verifyChapterReadable(subjectId, chapterId)
+      : Boolean(await repository.chapter(subjectId, chapterId));
+    if (!readable) throw new AppError(404, "NOT_FOUND", "Curriculum Chapter not found");
+  };
+
   app.get("/subjects", async () => CurriculumSubjectsResponseSchema.parse({ subjects: await repository.subjects() }));
   app.get<{ Params: Params }>("/subjects/:subjectId", async (req) => requireSubject(req.params.subjectId));
-  app.get<{ Params: Params }>("/subjects/:subjectId/chapters", async (req) =>
-    CurriculumChaptersResponseSchema.parse({
-      subject: await requireSubject(req.params.subjectId),
-      chapters: await repository.chapters(req.params.subjectId),
-    })
-  );
+  app.get<{ Params: Params }>("/subjects/:subjectId/chapters", async (req) => {
+    const [subject, chapters] = await Promise.all([
+      requireSubject(req.params.subjectId),
+      repository.chapters(req.params.subjectId),
+    ]);
+    return CurriculumChaptersResponseSchema.parse({ subject, chapters });
+  });
   app.get<{ Params: Params }>("/subjects/:subjectId/chapters/:chapterId", async (req) => requireChapter(req.params.subjectId, req.params.chapterId));
   app.get<{ Params: Params }>("/subjects/:subjectId/chapters/:chapterId/quiz", async (req) => {
     const { subjectId, chapterId } = req.params;
-    await requireChapter(subjectId, chapterId);
+    await requireChapterReadable(subjectId, chapterId);
     return CurriculumQuizResponseSchema.parse({
       subjectId,
       chapterId,
@@ -71,7 +79,7 @@ export const curriculumRoutes: FastifyPluginAsync<{
 
   app.post<{ Params: Params }>("/subjects/:subjectId/chapters/:chapterId/questions/:questionId/grade", async (req) => {
     const { subjectId, chapterId, questionId } = req.params;
-    await requireChapter(subjectId, chapterId);
+    await requireChapterReadable(subjectId, chapterId);
     const question = (await repository.questions(subjectId, chapterId)).find((q) => q.id === questionId);
     if (!question) throw new AppError(404, "NOT_FOUND", "Curriculum Question not found");
     const parsed = CurriculumAnswerSubmissionSchema.safeParse(req.body);

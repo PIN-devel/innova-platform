@@ -4,7 +4,7 @@ import { financeRawDocumentSchema, financeRawReadbackSchema, type FinanceRawFile
 import type { createDatabase } from "./client.js";
 import { financeRawFiles, financeRawRows } from "./schema.js";
 import type { RawCipher } from "../finance-raw-crypto.js";
-import { AppError } from "../errors.js";
+import { AppError } from "@innova/auth-kit";
 
 type StoredFile = typeof financeRawFiles.$inferSelect;
 const publicFile = (file: StoredFile): FinanceRawFile => ({ id: file.id, batchId: file.batchId, kind: file.kind as FinanceRawFile["kind"], parserVersion: "kb-raw-v1", rowCount: file.rowCount, createdAt: file.createdAt.toISOString() });

@@ -1,44 +1,23 @@
 import { useEffect, type ReactNode } from "react";
-import { Link, NavLink, Outlet, useNavigation, useRevalidator } from "react-router";
+import { Link, NavLink, Outlet, useLocation, useNavigation, useRevalidator } from "react-router";
 import { useCurrentUser } from "@/features/auth/hooks";
 import { LogoutButton } from "@/features/auth/logout-button";
+import { attachSessionRevalidationListeners } from "@/features/auth/revalidation-listeners";
 
 const navigationClass = "rounded-sm font-medium text-primary hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring";
 const primaryNavigationClass = ({ isActive }: { isActive: boolean }) => `${navigationClass}${isActive ? " underline underline-offset-4" : ""}`;
 
-/** Revalidates the active session on tab focus, network recovery, visibility return, and BFCache restore. */
-export function attachSessionRevalidationListeners(
-  win: Pick<Window, "addEventListener" | "removeEventListener">,
-  doc: Pick<Document, "visibilityState" | "addEventListener" | "removeEventListener">,
-  onRevalidate: () => void,
-) {
-  const refreshIfVisible = () => {
-    if (doc.visibilityState === "visible") onRevalidate();
-  };
-  const refreshOnBFCacheRestore = (event: Pick<PageTransitionEvent, "persisted">) => {
-    if (event.persisted) onRevalidate();
-  };
-  win.addEventListener("focus", refreshIfVisible);
-  win.addEventListener("online", refreshIfVisible);
-  doc.addEventListener("visibilitychange", refreshIfVisible);
-  win.addEventListener("pageshow", refreshOnBFCacheRestore);
-  return () => {
-    win.removeEventListener("focus", refreshIfVisible);
-    win.removeEventListener("online", refreshIfVisible);
-    doc.removeEventListener("visibilitychange", refreshIfVisible);
-    win.removeEventListener("pageshow", refreshOnBFCacheRestore);
-  };
-}
-
 export default function RootLayout({ children }: { children?: ReactNode }) {
   const currentUser = useCurrentUser();
+  const location = useLocation();
   const navigation = useNavigation();
-  const revalidator = useRevalidator();
+  const { revalidate } = useRevalidator();
   useEffect(() => {
     return attachSessionRevalidationListeners(window, document, () => {
-      void revalidator.revalidate();
+      void revalidate();
     });
-  }, [revalidator]);
+  }, [revalidate]);
+  const isMotifinRoute = location.pathname === "/motifin" || location.pathname.startsWith("/motifin/");
 
   return (
     <div className="min-h-screen bg-background font-sans text-foreground">
@@ -52,8 +31,8 @@ export default function RootLayout({ children }: { children?: ReactNode }) {
           <nav className="flex min-w-0 flex-wrap items-center gap-4 text-sm" aria-label="주요 탐색">
             <NavLink to="/" end className={primaryNavigationClass}>홈</NavLink>
             <NavLink to="/exam" className={primaryNavigationClass}>Exam Drill</NavLink>
-            <NavLink to="/motifin/review" className={primaryNavigationClass}>MOTIFIN</NavLink>
-            {currentUser.data?.role === "admin" && currentUser.data.approvalStatus !== "rejected" && <NavLink to="/ai" className={primaryNavigationClass}>AI Lab</NavLink>}
+            <NavLink to="/motifin/review" className={() => primaryNavigationClass({ isActive: isMotifinRoute })}>MOTIFIN</NavLink>
+            {currentUser.data?.role === "admin" && currentUser.data.approvalStatus === "approved" && <NavLink to="/ai" className={primaryNavigationClass}>AI Lab</NavLink>}
           </nav>
           <nav className="flex min-w-0 flex-wrap items-center gap-x-4 gap-y-2 text-sm sm:ml-auto" aria-label="계정 메뉴">
             {currentUser.isPending ? <span role="status" className="text-xs text-muted-foreground">계정 확인 중…</span>

@@ -45,6 +45,7 @@ export function createInMemoryDistributedLock(
   now: () => number = () => Date.now(),
 ): DistributedLock {
   const locks = new Map<string, MemoryLockEntry>();
+  const SWEEP_THRESHOLD = 1_000;
 
   const lock: DistributedLock = {
     async tryAcquire(key: string, ttlMs: number): Promise<LockLease | null> {
@@ -52,6 +53,14 @@ export function createInMemoryDistributedLock(
       if (safeTtlMs <= 0) return null;
 
       const currentTime = now();
+      if (locks.size >= SWEEP_THRESHOLD) {
+        for (const [k, v] of locks) {
+          if (v.expiresAtMs <= currentTime) {
+            locks.delete(k);
+          }
+        }
+      }
+
       const existing = locks.get(key);
       if (existing && existing.expiresAtMs > currentTime) {
         return null;

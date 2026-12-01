@@ -45,7 +45,7 @@
 }
 .exam-primary:hover { background: color-mix(in oklch, var(--primary), var(--foreground) 12%) !important; }
 .exam-actions { display: flex; flex-wrap: wrap; gap: 10px; }
-.exam-actions button, .exam-panel button, .exam-loading button {
+.exam-actions button, .exam-panel button {
   padding: 10px 16px;
   border: 1px solid var(--border);
   border-radius: 10px;
@@ -135,7 +135,6 @@
   color: var(--accent-foreground);
 }
 .exam-message button { border: 0; background: transparent; color: inherit; font-size: 20px; }
-.exam-loading { padding: 60px; text-align: center; }
 .exam-player-head { display: flex; justify-content: space-between; align-items: center; }
 .exam-player-head strong { font-size: 20px; font-variant-numeric: tabular-nums; }
 .exam-link { padding: 0 0 7px; border: 0; background: transparent; color: var(--primary); }

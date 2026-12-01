@@ -54,6 +54,7 @@ export class ExaoneRateGate implements RateGate {
 
 const STREAM_LOCK_KEY = "lock:ai:exaone-stream";
 const STREAM_COOLDOWN_KEY = "cooldown:ai:exaone-stream";
+const DEFAULT_STREAM_LOCK_TTL_MS = 585_000;
 
 /**
  * Distributed 1-RPS and single-flight stream gate backed by `DistributedLock`
@@ -66,7 +67,7 @@ export class DistributedExaoneRateGate implements RateGate {
     private readonly lock: DistributedLock,
     private readonly cache: CacheStore,
     private readonly minIntervalMs = 1_000,
-    private readonly streamLockTtlMs = 65_000,
+    private readonly streamLockTtlMs = DEFAULT_STREAM_LOCK_TTL_MS,
     private readonly now: () => number = () => Date.now(),
   ) {
     this.fallback = new ExaoneRateGate(minIntervalMs, now);

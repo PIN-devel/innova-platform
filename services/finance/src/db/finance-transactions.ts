@@ -7,7 +7,7 @@ import type {FinanceClassificationRepository} from './finance-classification.js'
 import type {RawCipher} from '../finance-raw-crypto.js';
 import {financeRevision,acquireFinanceScope} from './finance-write-scope.js';
 import {financeClassificationWorkspaces as classes,financeScheduleWorkspaces as schedules,financeDeletedTransactions as deleted,financeRawRows as rawRows,financeTransactionOperations as operations} from './schema.js';
-import {AppError} from '../errors.js';
+import {AppError} from '@innova/auth-kit';
 const aad=(domain:string,owner:string,revision:number)=>JSON.stringify([domain,1,owner,revision,'state']);
 export interface FinanceTransactionRepository {
  read(owner:string):Promise<TransactionWorkspace>;

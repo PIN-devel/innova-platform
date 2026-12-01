@@ -6,11 +6,11 @@ import { LoadingState } from "@/shared/ui/loading-state";
 import { useRouteRefresh } from "@/shared/lib/router-query/use-route-refresh";
 import { authKeys } from "@/entities/auth/queries";
 import { useCurrentUser, useSessionScope } from "./hooks";
-import { getAdminRedirect, getAiRedirect, getApprovalPendingRedirect, getExamRedirect, getPostAuthPath, getSignupRejectedRedirect } from "./route-access";
+import { getAdminRedirect, getApprovalPendingRedirect, getExamRedirect, getPostAuthPath, getSignupRejectedRedirect } from "./route-access";
 import { safeReturnTo, type Access } from "./route-session";
 
 // Middleware gates entry; this observer immediately hides revoked data between navigations.
-function LiveAccessBoundary({ access }: { access: Access }) {
+function LiveAccessBoundary({ access }: { access: Exclude<Access, "ai"> }) {
   const location = useLocation();
   const currentUser = useCurrentUser();
   const { epoch, transitioning } = useSessionScope();
@@ -27,7 +27,7 @@ function LiveAccessBoundary({ access }: { access: Access }) {
   const user = currentUser.data;
   if (access === "public") return user ? <Navigate to={getPostAuthPath(user, safeReturnTo(new URLSearchParams(location.search).get("returnTo")))} replace /> : <Outlet />;
   if (!user) return <Navigate to={`/login?returnTo=${encodeURIComponent(location.pathname + location.search)}`} replace />;
-  const redirect = { exam: getExamRedirect, admin: getAdminRedirect, pending: getApprovalPendingRedirect, rejected: getSignupRejectedRedirect, ai: getAiRedirect }[access](user);
+  const redirect = { exam: getExamRedirect, admin: getAdminRedirect, pending: getApprovalPendingRedirect, rejected: getSignupRejectedRedirect }[access](user);
   if (redirect) return <Navigate to={redirect} replace />;
   return <Outlet key={`${user.id}:${user.role}:${user.approvalStatus}:${epoch}`} />;
 }
@@ -60,19 +60,38 @@ export function RequireAiAdmin() {
   if (user.approvalStatus === "rejected") {
     return <Navigate to="/signup-rejected" replace />;
   }
-  if (user.role !== "admin") {
+  if (user.role !== "admin" || user.approvalStatus !== "approved") {
+    const isPendingAdmin = user.role === "admin" && user.approvalStatus === "pending";
     return (
       <ErrorState
         title="접근 권한이 없습니다 (403 Forbidden)"
-        description="AI Lab (K-EXAONE 2.5 PoC)은 관리자 전용 서비스입니다."
+        description={
+          isPendingAdmin
+            ? "AI Lab (K-EXAONE 2.5 PoC)은 승인된 관리자만 이용할 수 있습니다."
+            : "AI Lab (K-EXAONE 2.5 PoC)은 관리자 전용 서비스입니다."
+        }
         action={
           <div className="flex flex-wrap items-center gap-2">
             <Link to="/" className={buttonVariants({ variant: "outline" })}>
               홈으로 이동
             </Link>
-            <Link to="/exam" className={buttonVariants()}>
-              Exam Drill 열기
-            </Link>
+            {isPendingAdmin ? (
+              <>
+                <Link to="/admin/users" className={buttonVariants({ variant: "outline" })}>
+                  사용자 승인 열기
+                </Link>
+                <Link to="/approval-pending" className={buttonVariants()}>
+                  승인 대기 안내
+                </Link>
+              </>
+            ) : (
+              <Link
+                to={user.approvalStatus === "pending" ? "/approval-pending" : "/exam"}
+                className={buttonVariants()}
+              >
+                {user.approvalStatus === "pending" ? "승인 대기 안내" : "Exam Drill 열기"}
+              </Link>
+            )}
           </div>
         }
       />
