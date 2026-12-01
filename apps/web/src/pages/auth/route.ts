@@ -17,7 +17,9 @@ export const authAction = (client: QueryClient, kind: "login" | "signup" | "logo
     const fields: AuthActionResult["fields"] = {};
     if (!result.success) for (const issue of result.error.issues) {
       if (issue.path[0] === "email") fields.email = "유효한 이메일 주소를 입력해 주세요.";
-      if (issue.path[0] === "password") fields.password = kind === "signup" ? "비밀번호는 8자 이상 128자 이하여야 합니다." : "비밀번호를 입력해 주세요.";
+      if (issue.path[0] === "password") fields.password = kind === "signup"
+        ? "비밀번호는 8자 이상 128자 이하여야 합니다."
+        : issue.code === "too_big" ? "비밀번호는 1024자 이하여야 합니다." : "비밀번호를 입력해 주세요.";
     }
     if (kind === "signup" && form.get("passwordConfirm") !== input.password) fields.passwordConfirm = "비밀번호가 일치하지 않습니다.";
     if (Object.keys(fields).length) return data({ fields }, { status: 400 });

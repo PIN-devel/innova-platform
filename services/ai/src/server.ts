@@ -29,12 +29,12 @@ try {
   registerShutdown(app, logger);
   await app.listen({ port, host });
   logger.info(
-    { event: "server.started", host, port, environment },
+    { event: "server.started", service: "ai", host, port, environment },
     "server started",
   );
 } catch (error) {
   logger.fatal(
-    { event: "server.start.failed", host, port, environment, err: error },
+    { event: "server.start.failed", service: "ai", host, port, environment, err: error },
     "server failed to start",
   );
   process.exit(1);

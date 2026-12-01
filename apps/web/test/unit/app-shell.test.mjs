@@ -18,7 +18,7 @@ let attachSessionRevalidationListeners;
 before(async () => {
   vite = await createServer({ server: { middlewareMode: true, hmr: false, ws: false }, appType: "custom" });
   ({ createAppRoutes } = await vite.ssrLoadModule("/src/app/router.tsx"));
-  ({ attachSessionRevalidationListeners } = await vite.ssrLoadModule("/src/app/root-layout.tsx"));
+  ({ attachSessionRevalidationListeners } = await vite.ssrLoadModule("/src/features/auth/revalidation-listeners.ts"));
   ({ currentUserQuery } = await vite.ssrLoadModule("/src/entities/auth/queries.ts"));
   ({ examBankQuery } = await vite.ssrLoadModule("/src/entities/exam-bank/queries.ts"));
   ({ pendingUsersQuery } = await vite.ssrLoadModule("/src/entities/admin-users/queries.ts"));

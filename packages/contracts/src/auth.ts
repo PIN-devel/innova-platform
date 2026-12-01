@@ -19,7 +19,7 @@ export const signupRequestSchema = z.object({
 
 export const loginRequestSchema = z.object({
   email: emailSchema,
-  password: z.string().min(1),
+  password: z.string().min(1).max(1024),
 });
 
 export const authResponseSchema = z.object({ user: authUserSchema });

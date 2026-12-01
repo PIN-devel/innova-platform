@@ -6,6 +6,7 @@ import type { ExamBank } from "@innova/contracts";
 import { buildApp } from "../src/app.js";
 import type { CurriculumReadRepository } from "../src/db/curriculum-read.js";
 import type { ExamRepository } from "../src/db/exam.js";
+import { createCachedExamRepository, resolveExamBankCacheTtlMs } from "../src/db/exam.js";
 import type { UserLookup } from "../src/db/users.js";
 
 const userId = "00000000-0000-4000-8000-000000000001";
@@ -145,4 +146,36 @@ test("Learning service fails open when CacheStore throws", async (t) => {
   assert.equal(res2.statusCode, 200);
   assert.equal(userLookupCalls, 2);
   assert.equal(examFindCalls, 2);
+});
+
+test("resolveExamBankCacheTtlMs honors EXAM_BANK_CACHE_TTL_MS and bypasses cache when <= 0", async (t) => {
+  const prev = process.env.EXAM_BANK_CACHE_TTL_MS;
+  t.after(() => {
+    if (prev === undefined) delete process.env.EXAM_BANK_CACHE_TTL_MS;
+    else process.env.EXAM_BANK_CACHE_TTL_MS = prev;
+  });
+
+  delete process.env.EXAM_BANK_CACHE_TTL_MS;
+  assert.equal(resolveExamBankCacheTtlMs(), 300_000);
+  process.env.EXAM_BANK_CACHE_TTL_MS = "1234";
+  assert.equal(resolveExamBankCacheTtlMs(), 1234);
+  process.env.EXAM_BANK_CACHE_TTL_MS = "0";
+  assert.equal(resolveExamBankCacheTtlMs(), 0);
+
+  let findCalls = 0;
+  const repo = createCachedExamRepository(
+    {
+      async find(id) {
+        findCalls += 1;
+        return { id, bank: sampleBank };
+      },
+      async create(bank) {
+        return { id: "new-id", bank };
+      },
+    },
+    createInMemoryCacheStore(),
+  );
+  await repo.find("aws-sap");
+  await repo.find("aws-sap");
+  assert.equal(findCalls, 2);
 });

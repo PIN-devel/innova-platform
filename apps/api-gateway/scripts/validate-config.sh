@@ -26,14 +26,29 @@ if [ "$LAST_LINE" != "#END" ]; then
 fi
 echo "==> [validate-config] #END marker check passed."
 
-# 2. Check root-level dns_resolver in config.yaml
+# 2. Check root-level dns_resolver and trusted CA bundle in config.yaml
 if ! grep -q "^dns_resolver:" "$CONFIG_YAML"; then
   echo "Error: $CONFIG_YAML must define 'dns_resolver:' at root level."
   exit 1
 fi
-echo "==> [validate-config] Root-level dns_resolver check passed."
+if ! grep -q "ssl_trusted_certificate:" "$CONFIG_YAML"; then
+  echo "Error: $CONFIG_YAML must configure 'ssl_trusted_certificate:' under apisix.ssl."
+  exit 1
+fi
+echo "==> [validate-config] Root-level dns_resolver and ssl_trusted_certificate checks passed."
 
-# 3. Check required environment variable placeholders in apisix.yaml.template
+# 3. Check upstream TLS verification and legacy cookie cleanup in apisix.yaml.template
+if grep -q "verify: false" "$TEMPLATE_YAML"; then
+  echo "Error: $TEMPLATE_YAML must not disable upstream TLS verification (verify: false)."
+  exit 1
+fi
+if grep -q "exam_drill_auth" "$TEMPLATE_YAML"; then
+  echo "Error: $TEMPLATE_YAML must not contain legacy exam_drill_auth cookie bridge."
+  exit 1
+fi
+echo "==> [validate-config] Upstream TLS verification and cookie cleanup checks passed."
+
+# 4. Check required environment variable placeholders in apisix.yaml.template
 for VAR in UPSTREAM_AUTH_SCHEME UPSTREAM_AUTH_HOST UPSTREAM_AUTH_PORT UPSTREAM_FINANCE_SCHEME UPSTREAM_FINANCE_HOST UPSTREAM_FINANCE_PORT UPSTREAM_AI_SCHEME UPSTREAM_AI_HOST UPSTREAM_AI_PORT UPSTREAM_LEARNING_SCHEME UPSTREAM_LEARNING_HOST UPSTREAM_LEARNING_PORT ALLOWED_ORIGINS UPSTREAM_IAM_AUTH GCP_METADATA_IDENTITY_URL; do
   if ! grep -q "\${${VAR}}" "$TEMPLATE_YAML"; then
     echo "Error: $TEMPLATE_YAML is missing required placeholder \${${VAR}}."

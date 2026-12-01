@@ -33,10 +33,18 @@ const rejectedAdmin: AuthUser = {
   approvalStatus: "rejected",
 };
 
+const pendingAdmin: AuthUser = {
+  id: "00000000-0000-4000-8000-000000000013",
+  email: "pending-admin@example.com",
+  role: "admin",
+  approvalStatus: "pending",
+};
+
 const usersMap = new Map<string, AuthUser>([
   [adminUser.id, adminUser],
   [memberUser.id, memberUser],
   [rejectedAdmin.id, rejectedAdmin],
+  [pendingAdmin.id, pendingAdmin],
 ]);
 
 const userLookup = {
@@ -84,7 +92,18 @@ test("access control gates /api/ai/chat/stream", async (t) => {
   assert.equal(memberRes.statusCode, 403);
   assert.equal(memberRes.json().error.code, "FORBIDDEN");
 
-  // 3. Rejected admin
+  // 3. Pending admin (must wait for approval before accessing external LLM quota)
+  const pendingToken = app.jwt.sign({ sub: pendingAdmin.id });
+  const pendingRes = await app.inject({
+    method: "POST",
+    url: "/api/ai/chat/stream",
+    headers: { cookie: `innova_auth=${pendingToken}` },
+    payload: { messages: [{ role: "user", content: "안녕" }] },
+  });
+  assert.equal(pendingRes.statusCode, 403);
+  assert.equal(pendingRes.json().error.code, "APPROVAL_PENDING");
+
+  // 4. Rejected admin
   const rejectedToken = app.jwt.sign({ sub: rejectedAdmin.id });
   const rejectedRes = await app.inject({
     method: "POST",
@@ -720,4 +739,52 @@ test("ExaoneChatProvider stops retrying when daily quota is exhausted and return
   assert.equal(events[0]?.type, "error");
   assert.equal(events[0]?.code, "RATE_LIMITED");
   assert.match(events[0]?.message ?? "", /일일 요청 한도/);
+});
+
+test("buildApp configures DistributedExaoneRateGate lock TTL above streamTimeoutMs", async (t) => {
+  const seenTtls: number[] = [];
+  const spyLock = {
+    async tryAcquire(key: string, ttlMs: number) {
+      seenTtls.push(ttlMs);
+      return {
+        key,
+        token: "tok",
+        expiresAtMs: Date.now() + ttlMs,
+        async release() {
+          return true;
+        },
+      };
+    },
+    async withLock<T>(_key: string, _ttlMs: number, fn: () => Promise<T>) {
+      return { acquired: true as const, value: await fn() };
+    },
+  };
+
+  const app = buildApp({
+    logger: false,
+    userLookup,
+    jwtSecret,
+    apiKey: "test-key",
+    distributedLock: spyLock,
+    cacheStore: createInMemoryCacheStore(),
+    streamTimeoutMs: 120_000,
+    fetchImpl: async () =>
+      new Response(createMockSseStream(['data: {"choices":[{"delta":{"content":"hi"}}]}\n\n', "data: [DONE]\n\n"]), {
+        status: 200,
+        headers: { "content-type": "text/event-stream" },
+      }),
+  });
+  t.after(() => app.close());
+  await app.ready();
+
+  const adminToken = app.jwt.sign({ sub: adminUser.id });
+  const res = await app.inject({
+    method: "POST",
+    url: "/api/ai/chat/stream",
+    headers: { cookie: `innova_auth=${adminToken}` },
+    payload: { messages: [{ role: "user", content: "ttl" }] },
+  });
+
+  assert.equal(res.statusCode, 200);
+  assert.deepEqual(seenTtls, [125_000]);
 });

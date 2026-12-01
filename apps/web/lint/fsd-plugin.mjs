@@ -28,6 +28,7 @@ export default {
           if (specifier.startsWith("@/")) target = path.resolve(sourceRoot, specifier.slice(2));
           else if (specifier.startsWith(".")) target = path.resolve(path.dirname(filename), specifier);
           else if (specifier.startsWith("/src/")) target = path.resolve(sourceRoot, specifier.slice(5));
+          else if (specifier.startsWith("src/")) target = path.resolve(sourceRoot, specifier.slice(4));
           else return;
           const to = layerOf(target);
           const toIndex = layers.indexOf(to);
@@ -44,6 +45,16 @@ export default {
           TSImportEqualsDeclaration: (node) => check(node.moduleReference?.expression),
           CallExpression(node) {
             if (node.callee.type === "Identifier" && node.callee.name === "require") check(node.arguments[0]);
+            if (
+              node.callee.type === "MemberExpression" &&
+              node.callee.object.type === "MetaProperty" &&
+              node.callee.property.type === "Identifier" &&
+              node.callee.property.name === "glob"
+            ) {
+              const first = node.arguments[0];
+              if (first?.type === "ArrayExpression") first.elements.forEach(check);
+              else check(first);
+            }
           },
         };
       },

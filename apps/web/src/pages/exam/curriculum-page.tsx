@@ -9,12 +9,13 @@ import { curriculumPath } from "@/features/study-curriculum/location";
 import { useRouteRefresh } from "@/shared/lib/router-query/use-route-refresh";
 import { ApiError } from "@/shared/api/client";
 import { ErrorState } from "@/shared/ui/error-state";
+import { Button } from "@/shared/ui/button";
 import { Skeleton } from "@/shared/ui/skeleton";
 
 function Loading() {
   return <div className="exam-shell exam-stack" role="status" aria-busy="true"><span>교재 데이터를 불러오는 중입니다.</span><Skeleton className="h-10 w-2/3" /><Skeleton className="h-48 w-full" /></div>;
 }
-function Retry({ retry }: { retry: () => void }) { return <button onClick={retry}>다시 시도</button>; }
+function Retry({ retry }: { retry: () => void }) { return <Button type="button" variant="outline" onClick={retry}>다시 시도</Button>; }
 function blocked(error: unknown) { return error instanceof ApiError && error.status < 500; }
 
 export default function CurriculumPage({ subjectId, chapterId, view }: { subjectId: string; chapterId: string | null; view: string }) {
@@ -39,7 +40,7 @@ function Chapter({ subjectId, chapterId, view }: { subjectId: string; chapterId:
   if (!reading.data || (view === "quiz" && !quiz.data)) return <Loading />;
   const detail = reading.data;
   return <section className="exam-main exam-stack"><Link to={curriculumPath(subjectId)}>← Chapter 목록</Link><h2>{detail.chapter.title}</h2>
-    <nav className="exam-actions" aria-label="Chapter 메뉴"><Link aria-current={view === "read" ? "page" : undefined} to={curriculumPath(subjectId, chapterId)}>교재 읽기</Link><Link aria-current={view === "quiz" ? "page" : undefined} to={curriculumPath(subjectId, chapterId, "quiz")}>교재 Quiz</Link><button disabled={reading.isFetching || quiz.isFetching} onClick={() => void refresh()}>새로고침</button></nav>
+    <nav className="exam-actions" aria-label="Chapter 메뉴"><Link aria-current={view === "read" ? "page" : undefined} to={curriculumPath(subjectId, chapterId)}>교재 읽기</Link><Link aria-current={view === "quiz" ? "page" : undefined} to={curriculumPath(subjectId, chapterId, "quiz")}>교재 Quiz</Link><button type="button" disabled={reading.isFetching || quiz.isFetching} onClick={() => void refresh()}>새로고침</button></nav>
     {(reading.isFetching || quiz.isFetching) && <p role="status">Chapter 갱신 중…</p>}{queryError && <p role="alert">마지막 조회 결과를 표시합니다. <Retry retry={() => void refresh()} /></p>}
     {view === "quiz" ? <CurriculumQuiz questions={quiz.data!.questions} /> : <><details className="curriculum-toc"><summary>Section 탐색</summary><nav aria-label="Section 탐색"><CurriculumSectionNavigation sections={detail.sections} blocks={detail.sourceBlocks} /></nav></details><CurriculumReading subjectId={subjectId} chapterId={chapterId} sections={detail.sections} blocks={detail.sourceBlocks} /></>}
   </section>;

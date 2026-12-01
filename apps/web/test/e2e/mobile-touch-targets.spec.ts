@@ -78,9 +78,7 @@ async function assertMobileViewportTargets(
         ? "sheet"
         : el.closest(".mf-bottom-nav, .exam-tabs")
           ? "fixed-nav"
-          : el.closest("[data-sonner-toaster]")
-            ? "toast"
-            : "main";
+          : "main";
       rects.push({ el, desc, rect, layer });
     }
 

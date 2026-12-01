@@ -10,7 +10,3 @@ export function shuffle<T>(items: readonly T[], rng = Math.random): T[] {
   }
   return next;
 }
-
-export function pickN<T>(items: readonly T[], n: number, rng = Math.random): T[] {
-  return shuffle(items, rng).slice(0, Math.max(0, n));
-}

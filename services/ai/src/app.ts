@@ -16,12 +16,13 @@ import {
   createRuntimeCacheStore,
   createRuntimeDistributedLock,
   invalidInput,
+  READINESS_TIMEOUT_MS,
+  runReadinessCheck,
   type CacheStore,
   type DeadLetterSink,
   type DistributedLock,
 } from "@innova/auth-kit";
 import { createUserLookup, type UserLookup } from "./users.js";
-import { READINESS_TIMEOUT_MS, runReadinessCheck } from "./readiness.js";
 import { aiChatRoutes } from "./routes/ai-chat.js";
 import { internalEventRoutes } from "./routes/internal-events.js";
 import {
@@ -62,7 +63,7 @@ export function buildApp({
   aiAllowedOrigins = (
     process.env.AI_ALLOWED_ORIGINS ??
     process.env.ALLOWED_ORIGINS ??
-    "http://localhost:5174,http://127.0.0.1:5174"
+    "http://localhost:5173,http://127.0.0.1:5173,http://localhost:5174,http://127.0.0.1:5174"
   )
     .split(",")
     .map((origin) => origin.trim())
@@ -208,7 +209,8 @@ export function buildApp({
 
   const activeLock = distributedLock ?? createRuntimeDistributedLock();
   const effectiveRateGate =
-    rateGate ?? new DistributedExaoneRateGate(activeLock, activeCacheStore);
+    rateGate ??
+    new DistributedExaoneRateGate(activeLock, activeCacheStore, 1_000, streamTimeoutMs + 5_000);
 
   const provider =
     chatProvider ??

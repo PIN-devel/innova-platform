@@ -11,6 +11,8 @@ import {
   createCachedUserLookup,
   createRuntimeCacheStore,
   invalidInput,
+  READINESS_TIMEOUT_MS,
+  runReadinessCheck,
   type CacheStore,
   type DeadLetterSink,
 } from "@innova/auth-kit";
@@ -27,7 +29,6 @@ import { createPdfPasswordRepository, type PdfPasswordRepository } from "./db/fi
 import { createPdfPasswordCipher, type PdfPasswordCipher } from "./finance-pdf-crypto.js";
 import { createRawCipher } from "./finance-raw-crypto.js";
 import { createFinanceExport } from "./finance-export/export.js";
-import { READINESS_TIMEOUT_MS, runReadinessCheck } from "./readiness.js";
 import { financeRawRoutes } from "./routes/finance-raw.js";
 import { financeBusinessRoutes } from "./routes/finance-business.js";
 import { financeTransactionRoutes } from "./routes/finance-transactions.js";
@@ -62,7 +63,7 @@ export function buildApp({
   financeClassificationRepository,
   financeScheduleRepository,
   financePdfPasswordRepository,
-  financeAllowedOrigins = (process.env.FINANCE_ALLOWED_ORIGINS ?? "http://localhost:5174,http://127.0.0.1:5174").split(",").map((origin) => origin.trim()).filter(Boolean),
+  financeAllowedOrigins = (process.env.FINANCE_ALLOWED_ORIGINS ?? "http://localhost:5173,http://127.0.0.1:5173,http://localhost:5174,http://127.0.0.1:5174").split(",").map((origin) => origin.trim()).filter(Boolean),
   jwtSecret = process.env.JWT_SECRET,
 }: {
   logger?: false | FastifyBaseLogger;

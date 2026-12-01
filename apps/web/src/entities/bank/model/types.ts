@@ -9,9 +9,6 @@ export const BANK_SCHEMA_SAP = "sap-drill-bank.v1" as const;
 export const BANK_SCHEMAS = [BANK_SCHEMA_KB, BANK_SCHEMA_SAP] as const;
 export type BankSchemaId = (typeof BANK_SCHEMAS)[number];
 
-/** @deprecated Prefer BANK_SCHEMA_KB / BANK_SCHEMAS — default legacy id for compat */
-export const BANK_SCHEMA = BANK_SCHEMA_KB;
-
 export type BankFile = {
   schema: BankSchemaId;
   subject: string;
@@ -21,15 +18,6 @@ export type BankFile = {
   concepts: ConceptNote[];
   scenarios: ScenarioNote[];
 };
-
-export type BankLoadIssue = {
-  id: string;
-  reason: string;
-};
-
-export type BankLoadResult =
-  | { ok: true; bank: BankFile; skipped: BankLoadIssue[]; warnings: string[] }
-  | { ok: false; reason: string };
 
 export type ExerciseType =
   | "pair"

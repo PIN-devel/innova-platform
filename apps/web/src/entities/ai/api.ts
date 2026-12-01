@@ -63,13 +63,16 @@ export async function streamAiChat({
 
     let errorData: unknown;
     try {
-      errorData = await response.json();
-    } catch {
-      try {
-        errorData = await response.text();
-      } catch {
-        errorData = undefined;
+      const rawText = await response.text();
+      if (rawText) {
+        try {
+          errorData = JSON.parse(rawText);
+        } catch {
+          errorData = rawText;
+        }
       }
+    } catch {
+      errorData = undefined;
     }
 
     const parsed = apiErrorResponseSchema.safeParse(errorData);
@@ -103,39 +106,63 @@ export async function streamAiChat({
   const reader = response.body.getReader();
   const decoder = new TextDecoder("utf-8");
   let buffer = "";
+  let sawDone = false;
 
-  while (true) {
-    const { done, value } = await reader.read();
-    if (done) break;
+  const processLine = (rawLine: string) => {
+    const line = rawLine.trim();
+    if (!line || !line.startsWith("data:")) return false;
 
-    buffer += decoder.decode(value, { stream: true });
-    const lines = buffer.split("\n");
-    buffer = lines.pop() ?? "";
-
-    for (const rawLine of lines) {
-      const line = rawLine.trim();
-      if (!line || !line.startsWith("data:")) continue;
-
-      const payload = line.slice(5).trim();
-      try {
-        const rawJson = JSON.parse(payload);
-        const parsedEvent = aiChatStreamEventSchema.safeParse(rawJson);
-        if (parsedEvent.success) {
-          const event = parsedEvent.data;
-          if (event.type === "error") {
-            throw new AiStreamError(event.message, 500, event.code, event.retryAfterMs);
-          }
-          onEvent(event);
-          if (event.type === "done") {
-            return;
-          }
+    const payload = line.slice(5).trim();
+    try {
+      const rawJson = JSON.parse(payload);
+      const parsedEvent = aiChatStreamEventSchema.safeParse(rawJson);
+      if (parsedEvent.success) {
+        const event = parsedEvent.data;
+        if (event.type === "error") {
+          throw new AiStreamError(event.message, 500, event.code, event.retryAfterMs);
         }
-      } catch (err) {
-        if (err instanceof AiStreamError) throw err;
-        // Ignore JSON chunk syntax issues
+        onEvent(event);
+        if (event.type === "done") {
+          sawDone = true;
+          return true;
+        }
+      }
+    } catch (err) {
+      if (err instanceof AiStreamError) throw err;
+      // Ignore JSON chunk syntax issues
+    }
+    return false;
+  };
+
+  try {
+    while (true) {
+      const { done, value } = await reader.read();
+      if (done) break;
+
+      buffer += decoder.decode(value, { stream: true });
+      const lines = buffer.split("\n");
+      buffer = lines.pop() ?? "";
+
+      for (const rawLine of lines) {
+        if (processLine(rawLine)) return;
       }
     }
-  }
 
-  onEvent({ type: "done" });
+    buffer += decoder.decode();
+    if (buffer.trim()) {
+      for (const rawLine of buffer.split("\n")) {
+        if (processLine(rawLine)) return;
+      }
+    }
+
+    if (!sawDone && !signal?.aborted) {
+      throw new AiStreamError(
+        "스트리밍 응답이 완료되기 전에 연결이 끊어졌습니다. 다시 시도해 주세요.",
+        502,
+      );
+    }
+  } finally {
+    await reader.cancel().catch(() => {});
+    reader.releaseLock();
+  }
 }

@@ -2,7 +2,7 @@ import {financeRevision} from './finance-write-scope.js';
 import { createHmac, hkdfSync } from 'node:crypto';
 import { and, desc, eq, inArray, sql } from 'drizzle-orm';
 import { businessDetailSchema, businessDocumentSchema, businessEventSchema, type BusinessDetail, type BusinessList } from '@innova/contracts';
-import { AppError } from '../errors.js';
+import { AppError } from '@innova/auth-kit';
 import type { RawCipher } from '../finance-raw-crypto.js';
 import { normalizeRaw, adjudicate, type PriorProjection } from '../finance-business/normalize.js';
 import { matchSettlements } from '../finance-business/settlements.js';

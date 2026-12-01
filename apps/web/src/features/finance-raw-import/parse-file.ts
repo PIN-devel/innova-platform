@@ -6,11 +6,12 @@ export async function parseRawFile(file:File,password:string,signal:AbortSignal,
   if(String.fromCharCode(...new Uint8Array(bytes,0,Math.min(5,bytes.byteLength)))==='%PDF-'){
     const {parseRawDocument}=await import('./parse-document');
     signal.throwIfAborted();
+    let timedOut=false;
     const controller=new AbortController(),abort=()=>controller.abort();
     signal.addEventListener('abort',abort,{once:true});
-    const timeout=setTimeout(abort,60000);
+    const timeout=setTimeout(()=>{timedOut=true;controller.abort();},60000);
     try{return await parseRawDocument(bytes,password,controller.signal,onUnlocked);}
-    catch(error){if(signal.aborted)throw error;throw Error(error instanceof Error&&error.name==='PasswordException'?'PDF 암호를 확인해 주세요.':'지원 PDF 형식·기간·금액 합계를 확인해 주세요.');}
+    catch(error){if(signal.aborted)throw error;if(timedOut)throw Error('처리 시간이 초과됐습니다. 파일을 나눠 다시 시도해 주세요.');throw Error(error instanceof Error&&error.name==='PasswordException'?'PDF 암호를 확인해 주세요.':'지원 PDF 형식·기간·금액 합계를 확인해 주세요.');}
     finally{clearTimeout(timeout);signal.removeEventListener('abort',abort);}
   }
   return new Promise((resolve,reject)=>{

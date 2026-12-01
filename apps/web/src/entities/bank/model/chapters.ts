@@ -6,14 +6,6 @@ export const UNITS = [
   { id: 4, title: "마이그레이션·모던화" },
 ] as const;
 
-/** @deprecated Prefer UNITS — kept as alias for minimal churn */
-export const CHAPTERS = UNITS;
-
 export function unitTitle(id: number): string {
   return UNITS.find((u) => u.id === id)?.title ?? `유닛 ${id}`;
-}
-
-/** @deprecated Prefer unitTitle */
-export function chapterTitle(id: number): string {
-  return unitTitle(id);
 }

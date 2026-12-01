@@ -24,12 +24,15 @@ export default function AiPage() {
   } = useAiChat();
 
   const [input, setInput] = useState("");
-  const feedEndRef = useRef<HTMLDivElement | null>(null);
+  const feedContainerRef = useRef<HTMLDivElement | null>(null);
   const textareaRef = useRef<HTMLTextAreaElement | null>(null);
 
-  // Auto-scroll to feed bottom when message content arrives or changes
+  // Auto-scroll feed container when message content arrives or changes
   useEffect(() => {
-    feedEndRef.current?.scrollIntoView({ behavior: "smooth" });
+    const el = feedContainerRef.current;
+    if (el) {
+      el.scrollTop = el.scrollHeight;
+    }
   }, [messages]);
 
   const handleSubmit = (e?: FormEvent) => {
@@ -51,7 +54,7 @@ export default function AiPage() {
   };
 
   const handleKeyDown = (e: KeyboardEvent<HTMLTextAreaElement>) => {
-    if (e.key === "Enter" && !e.shiftKey) {
+    if (e.key === "Enter" && !e.shiftKey && !e.nativeEvent.isComposing) {
       e.preventDefault();
       handleSubmit();
     }
@@ -83,7 +86,7 @@ export default function AiPage() {
                   value={reasoningEffort}
                   onChange={(e) => setReasoningEffort(e.target.value as AiReasoningEffort)}
                   disabled={isStreaming}
-                  className="rounded-md border border-input bg-background px-2 py-1 text-xs text-foreground focus-visible:outline-2 focus-visible:outline-ring disabled:opacity-50"
+                  className="min-h-11 rounded-md border border-input bg-background px-2 py-1 text-xs text-foreground focus-visible:outline-2 focus-visible:outline-ring disabled:opacity-50"
                 >
                   {REASONING_EFFORT_OPTIONS.map((opt) => (
                     <option key={opt.value} value={opt.value}>
@@ -105,7 +108,7 @@ export default function AiPage() {
           </div>
         </CardHeader>
 
-        <CardContent className="flex min-h-[420px] max-h-[600px] flex-col overflow-y-auto p-4 sm:p-6">
+        <CardContent ref={feedContainerRef} className="flex min-h-[420px] max-h-[600px] flex-col overflow-y-auto p-4 sm:p-6">
           {messages.length === 0 ? (
             <div className="my-auto flex flex-col items-center justify-center rounded-lg border border-dashed border-border px-4 py-12 text-center text-muted-foreground">
               <p className="text-sm font-medium">
@@ -141,12 +144,12 @@ export default function AiPage() {
                         aria-live="polite"
                         className="flex items-center gap-2 py-0.5 text-muted-foreground"
                       >
-                        <span className="inline-block size-2 animate-pulse rounded-full bg-primary" />
+                        <span className="inline-block size-2 animate-pulse rounded-full bg-primary motion-reduce:animate-none" />
                         <span>EXAONE 2.5가 생각하고 있습니다…</span>
                       </div>
-                    ) : (
+                    ) : msg.content ? (
                       <div className="whitespace-pre-wrap">{msg.content}</div>
-                    )}
+                    ) : null}
 
                     {msg.status === "aborted" && (
                       <p className="mt-1 text-xs italic text-muted-foreground">
@@ -165,7 +168,6 @@ export default function AiPage() {
                   </div>
                 </div>
               ))}
-              <div ref={feedEndRef} />
             </div>
           )}
         </CardContent>
@@ -174,6 +176,8 @@ export default function AiPage() {
           <form onSubmit={handleSubmit} className="flex flex-col gap-2">
             <textarea
               ref={textareaRef}
+              aria-label="메시지 입력"
+              maxLength={32000}
               rows={1}
               value={input}
               onChange={(e) => handleInputChange(e.target.value, e.currentTarget)}

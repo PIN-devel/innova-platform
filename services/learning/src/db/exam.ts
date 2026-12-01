@@ -8,6 +8,16 @@ import { examBanks, examConcepts, examScenarios } from "./schema.js";
 export const DEFAULT_EXAM_BANK_ID = "aws-sap";
 const DEFAULT_EXAM_BANK_CACHE_TTL_MS = 300_000;
 
+export function resolveExamBankCacheTtlMs(configuredTtlMs?: number): number {
+  if (configuredTtlMs !== undefined) {
+    return Number.isFinite(configuredTtlMs) && configuredTtlMs >= 0 ? configuredTtlMs : DEFAULT_EXAM_BANK_CACHE_TTL_MS;
+  }
+  const raw = process.env.EXAM_BANK_CACHE_TTL_MS;
+  if (raw === undefined || raw.trim() === "") return DEFAULT_EXAM_BANK_CACHE_TTL_MS;
+  const parsed = Number(raw);
+  return Number.isFinite(parsed) && parsed >= 0 ? parsed : DEFAULT_EXAM_BANK_CACHE_TTL_MS;
+}
+
 export function examBankCacheKey(id: string): string {
   return `learning:exam-bank:${id}`;
 }
@@ -88,24 +98,28 @@ export function createExamRepository(db: ReturnType<typeof createDatabase>): Exa
 export function createCachedExamRepository(
   delegate: ExamRepository,
   cacheStore: CacheStore,
-  ttlMs = DEFAULT_EXAM_BANK_CACHE_TTL_MS,
+  ttlMs?: number,
 ): ExamRepository {
+  const effectiveTtlMs = resolveExamBankCacheTtlMs(ttlMs);
   return {
     async find(id) {
+      if (effectiveTtlMs <= 0) return delegate.find(id);
       const key = examBankCacheKey(id);
       const cached = await cacheStore.get<ExamBankRecord>(key).catch(() => undefined);
       if (cached) return cached;
 
       const record = await delegate.find(id);
       if (record) {
-        await cacheStore.set(key, record, ttlMs).catch(() => undefined);
+        await cacheStore.set(key, record, effectiveTtlMs).catch(() => undefined);
       }
       return record;
     },
 
     async create(bank) {
       const created = await delegate.create(bank);
-      await cacheStore.set(examBankCacheKey(created.id), created, ttlMs).catch(() => undefined);
+      if (effectiveTtlMs > 0) {
+        await cacheStore.set(examBankCacheKey(created.id), created, effectiveTtlMs).catch(() => undefined);
+      }
       return created;
     },
   };

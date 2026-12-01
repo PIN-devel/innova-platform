@@ -12,13 +12,14 @@ import {
   createRuntimeDistributedLock,
   createRuntimeEventPublisher,
   invalidInput,
+  READINESS_TIMEOUT_MS,
+  runReadinessCheck,
   type CacheStore,
   type DistributedLock,
   type EventPublisher,
 } from "@innova/auth-kit";
 import { createDatabase } from "./db/client.js";
 import { createUserRepository, type UserRepository } from "./db/users.js";
-import { READINESS_TIMEOUT_MS, runReadinessCheck } from "./readiness.js";
 import { authRoutes } from "./routes/auth.js";
 import { adminUserRoutes } from "./routes/admin-users.js";
 
@@ -61,7 +62,7 @@ export function buildApp({
     ajv: { customOptions: { coerceTypes: false } },
   });
   const db = userRepository ? undefined : createDatabase();
-  const users = userRepository ?? createUserRepository(db!, { logger: logger || undefined });
+  const users = userRepository ?? createUserRepository(db!);
   const checkReadiness = readinessCheck ?? (db
     ? async (signal: AbortSignal) => { await db.$client.query("select 1", [], { fetchOptions: { signal } }); }
     : async () => { throw new Error("Database is not configured for readiness checks"); });

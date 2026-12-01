@@ -8,7 +8,7 @@ import {
   createGcsCurriculumAssetReader,
   createMetadataTokenProvider,
 } from "../src/curriculum-assets.js";
-import { AppError } from "../src/errors.js";
+import { AppError } from "@innova/auth-kit";
 
 test("createMetadataTokenProvider: fetches token, caches until expiry, and supports reset", async () => {
   let fetchCount = 0;
@@ -184,4 +184,49 @@ test("createCurriculumAssetReader: local filesystem reading and traversal protec
 
   const traversal = await reader("../outside.png");
   assert.equal(traversal, undefined);
+});
+
+test("createGcsCurriculumAssetReader: refreshes metadata token once on 401 and succeeds on retry", async () => {
+  let tokenNum = 0;
+  let resets = 0;
+  const authHeaders: string[] = [];
+  const mockTokenProvider = Object.assign(
+    async () => `token-${tokenNum}`,
+    {
+      reset: () => {
+        resets += 1;
+        tokenNum += 1;
+      },
+    },
+  );
+  tokenNum = 1;
+
+  const reader = createGcsCurriculumAssetReader({
+    bucket: "innova-assets",
+    tokenProvider: mockTokenProvider,
+    fetchFn: async (_url, init) => {
+      const auth = (init?.headers as Record<string, string> | undefined)?.["Authorization"] ?? "";
+      authHeaders.push(auth);
+      if (auth === "Bearer token-1") {
+        return {
+          ok: false,
+          status: 401,
+          headers: new Headers(),
+          arrayBuffer: async () => Buffer.alloc(0),
+        } as unknown as Response;
+      }
+      return {
+        ok: true,
+        status: 200,
+        headers: new Headers({ "content-type": "image/png" }),
+        arrayBuffer: async () => Buffer.from("refreshed-bytes"),
+      } as unknown as Response;
+    },
+  });
+
+  const asset = await reader("sample/retry.png");
+  assert.ok(asset);
+  assert.equal(resets, 1);
+  assert.deepEqual(authHeaders, ["Bearer token-1", "Bearer token-2"]);
+  assert.deepEqual(asset.bytes, Buffer.from("refreshed-bytes"));
 });
