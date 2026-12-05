@@ -35,11 +35,15 @@ if ! grep -q "ssl_trusted_certificate:" "$CONFIG_YAML"; then
   echo "Error: $CONFIG_YAML must configure 'ssl_trusted_certificate:' under apisix.ssl."
   exit 1
 fi
+if ! grep -q "proxy_ssl_verify on;" "$CONFIG_YAML"; then
+  echo "Error: $CONFIG_YAML must enable 'proxy_ssl_verify on;' so Nginx loads proxy_ssl_trusted_certificate at startup."
+  exit 1
+fi
 if ! grep -q "proxy_ssl_verify_depth" "$CONFIG_YAML"; then
   echo "Error: $CONFIG_YAML must configure 'proxy_ssl_verify_depth' for upstream HTTPS certificate chains."
   exit 1
 fi
-echo "==> [validate-config] Root-level dns_resolver, ssl_trusted_certificate, and proxy_ssl_verify_depth checks passed."
+echo "==> [validate-config] Root-level dns_resolver, ssl_trusted_certificate, proxy_ssl_verify, and proxy_ssl_verify_depth checks passed."
 
 # 3. Check upstream TLS verification and legacy cookie cleanup in apisix.yaml.template
 if grep -q "verify: false" "$TEMPLATE_YAML"; then
