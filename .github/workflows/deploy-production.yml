@@ -538,7 +538,7 @@ jobs:
         if: steps.check_config.outputs.configured == 'true'
         run: |
           AUTH_URL="${{ steps.resolve_auth.outputs.auth_url }}"
-          ORIGINS="${FINANCE_ALLOWED_ORIGINS:-https://${GCP_PROJECT_ID}.web.app,https://${GCP_PROJECT_ID}.firebaseapp.com}"
+          ORIGINS="${FINANCE_ALLOWED_ORIGINS:-https://innovaplatform.web.app,https://innovaplatform.firebaseapp.com}"
           ENV_VARS="^||^NODE_ENV=production||AUTH_COOKIE_NAME=innova_auth||DATABASE_URL=${FINANCE_DATABASE_URL}||AUTH_SERVICE_URL=${AUTH_URL}||JWT_SECRET=${JWT_SECRET}||FINANCE_RAW_ENCRYPTION_KEY=${FINANCE_RAW_ENCRYPTION_KEY}||FINANCE_ALLOWED_ORIGINS=${ORIGINS}||GCP_IAM_AUTH_ENABLED=true"
           if [ -n "${FINANCE_PDF_PASSWORD_KEYRING}" ]; then
             ENV_VARS="${ENV_VARS}||FINANCE_PDF_PASSWORD_KEYRING=${FINANCE_PDF_PASSWORD_KEYRING}||FINANCE_PDF_PASSWORD_ACTIVE_KEY_VERSION=${FINANCE_PDF_PASSWORD_ACTIVE_KEY_VERSION}"
@@ -694,7 +694,7 @@ jobs:
         if: steps.check_config.outputs.configured == 'true'
         run: |
           AUTH_URL="${{ steps.resolve_auth.outputs.auth_url }}"
-          ORIGINS="${AI_ALLOWED_ORIGINS:-https://${GCP_PROJECT_ID}.web.app,https://${GCP_PROJECT_ID}.firebaseapp.com}"
+          ORIGINS="${AI_ALLOWED_ORIGINS:-https://innovaplatform.web.app,https://innovaplatform.firebaseapp.com}"
           ENV_VARS="^||^NODE_ENV=production||AUTH_COOKIE_NAME=innova_auth||AUTH_SERVICE_URL=${AUTH_URL}||JWT_SECRET=${JWT_SECRET}||EXAONE_API_KEY=${EXAONE_API_KEY}||AI_ALLOWED_ORIGINS=${ORIGINS}||GCP_IAM_AUTH_ENABLED=true"
           if [ -n "${UPSTASH_REDIS_REST_URL}" ] && [ -n "${UPSTASH_REDIS_REST_TOKEN}" ]; then
             ENV_VARS="${ENV_VARS}||UPSTASH_REDIS_REST_URL=${UPSTASH_REDIS_REST_URL}||UPSTASH_REDIS_REST_TOKEN=${UPSTASH_REDIS_REST_TOKEN}"
@@ -860,7 +860,7 @@ jobs:
           LEARNING_URL="${{ steps.resolve_learning_url.outputs.resolved_url }}"
           FINANCE_URL="${{ steps.resolve_finance_url.outputs.resolved_url }}"
           AI_URL="${{ steps.resolve_ai_url.outputs.resolved_url }}"
-          ORIGINS="${ALLOWED_ORIGINS:-https://${GCP_PROJECT_ID}.web.app,https://${GCP_PROJECT_ID}.firebaseapp.com}"
+          ORIGINS="${ALLOWED_ORIGINS:-https://innovaplatform.web.app,https://innovaplatform.firebaseapp.com}"
           gcloud run deploy innova-api-gateway \
             --project="${GCP_PROJECT_ID}" \
             --region="${GCP_REGION}" \
@@ -985,4 +985,5 @@ jobs:
           npx --yes firebase-tools@latest deploy --only hosting --project "${GCP_PROJECT_ID}" --non-interactive
           echo "### 🚀 Firebase Hosting Deployed!" >> "$GITHUB_STEP_SUMMARY"
           echo "- **Project ID:** \`${GCP_PROJECT_ID}\`" >> "$GITHUB_STEP_SUMMARY"
-          echo "- **Hosting URL:** https://${GCP_PROJECT_ID}.web.app" >> "$GITHUB_STEP_SUMMARY"
+          echo "- **Hosting Site:** \`innovaplatform\`" >> "$GITHUB_STEP_SUMMARY"
+          echo "- **Hosting URL:** https://innovaplatform.web.app" >> "$GITHUB_STEP_SUMMARY"
