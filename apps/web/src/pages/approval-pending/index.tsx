@@ -12,8 +12,8 @@ export default function ApprovalPendingPage() {
 
   return <Card className="mx-auto w-full max-w-xl">
     <CardHeader>
-      <p className="text-sm font-semibold uppercase tracking-widest text-primary">Innova Platform</p>
-      <CardTitle className="text-2xl">관리자 승인 대기 중</CardTitle>
+      <p className="type-meta uppercase text-primary">Innova Platform</p>
+      <CardTitle className="type-page-title">관리자 승인 대기 중</CardTitle>
       <CardDescription>회원가입과 로그인이 완료되었습니다. 관리자 승인 후 학습 서비스를 이용할 수 있습니다.</CardDescription>
     </CardHeader>
     <CardContent className="grid gap-4">

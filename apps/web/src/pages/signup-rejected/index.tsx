@@ -6,8 +6,8 @@ export default function SignupRejectedPage() {
 
   return <Card className="mx-auto w-full max-w-xl">
     <CardHeader>
-      <p className="text-sm font-semibold uppercase tracking-widest text-primary">Innova Platform</p>
-      <CardTitle className="text-2xl">가입 요청이 승인되지 않았습니다</CardTitle>
+      <p className="type-meta uppercase text-primary">Innova Platform</p>
+      <CardTitle className="type-page-title">가입 요청이 승인되지 않았습니다</CardTitle>
       <CardDescription>현재 이 계정으로는 서비스 기능을 이용할 수 없습니다.</CardDescription>
     </CardHeader>
     <CardContent className="grid gap-4">

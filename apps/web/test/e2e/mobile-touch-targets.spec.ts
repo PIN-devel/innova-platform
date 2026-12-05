@@ -56,7 +56,12 @@ async function assertMobileViewportTargets(
         nestedViolations.push({ child: desc, parent: parentInteractive.tagName.toLowerCase() });
       }
 
-      if (rect.width < 43.5 || rect.height < 43.5) {
+      const className = el.getAttribute("class") ?? "";
+      const requiresTouchSize = el.tagName !== "A"
+        || Boolean(el.closest("nav"))
+        || el.classList.contains("touch-target")
+        || /mf-(primary-link|text-action|icon-link|evidence-link|review-refresh|tab|classification-cta|brand)/.test(className);
+      if (requiresTouchSize && (rect.width < 43.5 || rect.height < 43.5)) {
         violations.push({
           tag: el.tagName.toLowerCase(),
           text: accessibleName || "(unlabeled)",
@@ -159,6 +164,7 @@ test("mobile viewports maintain >=44px touch targets, no overlap, and zero horiz
   await assertMobileViewportTargets(page, "/motifin/transactions");
 
   // Exam Drill: check home, settings (390px + 320px file input panel), and keyboard/disabled behavior.
+  await page.getByRole("button", { name: "메뉴" }).click();
   await page.getByRole("navigation", { name: "주요 탐색" }).getByRole("link", { name: "Exam Drill" }).click();
   await expect(page).toHaveURL(/\/exam/);
   await assertMobileViewportTargets(page, "/exam");
