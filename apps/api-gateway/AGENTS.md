@@ -20,7 +20,7 @@
   - 브라우저는 Firebase Hosting `/api/**` 리라이트(60초 하드 제한)를 거치지 않고 `VITE_API_BASE_URL`로 Cloud Run API Gateway에 직접 요청하므로, 모든 라우트의 `serverless-pre-function`에서 `ALLOWED_ORIGINS` 검증 및 `OPTIONS` 프리플라이트를 처리하고 `serverless-post-function`에서 CORS 응답 헤더를 부여한다.
   - 요청 단계(`serverless-pre-function`): `Cookie: __session=<TOKEN>`을 추출하여 업스트림 전달 시 `Cookie: innova_auth=<TOKEN>`으로 변환한다.
   - 응답 단계(`serverless-post-function`): 업스트림의 `Set-Cookie: innova_auth=<TOKEN>`을 감지하여 `Set-Cookie: __session=<TOKEN>; Path=/; SameSite=None; Secure; HttpOnly; Partitioned`로 클라이언트에 전달한다.
-  - 모든 업스트림 HTTPS 프록시에는 `tls.verify: true`, 컨테이너 시스템 CA 번들(`conf/config.yaml`의 `ssl_trusted_certificate: /etc/ssl/certs/ca-certificates.crt`), 그리고 `proxy_ssl_verify_depth 5`(`http_server_configuration_snippet`)를 적용한다.
+  - 모든 업스트림 HTTPS 프록시에는 `tls.verify: true`, 컨테이너 시스템 CA 번들(`conf/config.yaml`의 `ssl_trusted_certificate: /etc/ssl/certs/ca-certificates.crt`), 그리고 `proxy_ssl_verify on`·`proxy_ssl_verify_depth 5`(`http_server_configuration_snippet`)를 적용한다.
 - **시스템 및 컨테이너 설정 (`conf/config.yaml`, `Dockerfile`)**:
   - 컨테이너 보안을 위해 최소 권한 원칙(Least Privilege)과 SonarLint `docker:S6504`를 준수한다. 설정 템플릿과 스크립트는 `root:root` 소유 읽기 전용(`755`/`644`)으로 복사하고, 런타임 출력 경로(`/usr/local/apisix/conf`, `/usr/local/apisix/logs`)에만 `apisix:0` 쓰기 권한을 부여한 뒤 비루트 사용자(`USER apisix`)로 실행한다.
   - Cloud Run 표준 포트 바인딩(`node_listen: 8080`)을 유지하며, `dns_resolver`(`8.8.8.8`, `1.1.1.1`, `127.0.0.11`)는 반드시 `config.yaml`의 최상위 루트 레벨에 선언한다.
