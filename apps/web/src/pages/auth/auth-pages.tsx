@@ -47,8 +47,8 @@ function validationErrors(issues: readonly { path: PropertyKey[]; code?: string 
 function AuthCard({ children, title, description }: { children: React.ReactNode; title: string; description: string }) {
   return <Card className="mx-auto w-full max-w-md gap-6 p-6 shadow-sm sm:p-8">
     <CardHeader className="px-0">
-      <p className="text-sm font-semibold uppercase tracking-widest text-primary">Innova Platform</p>
-      <CardTitle className="text-3xl tracking-tight">{title}</CardTitle>
+      <p className="type-meta uppercase text-primary">Innova Platform</p>
+      <CardTitle className="type-page-title">{title}</CardTitle>
       <CardDescription>{description}</CardDescription>
     </CardHeader>
     <CardContent className="grid gap-6 px-0">

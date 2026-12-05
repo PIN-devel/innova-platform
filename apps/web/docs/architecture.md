@@ -162,7 +162,7 @@ PIN-20 브라우저 QA는 합성 MSW 계정/문항으로 수행했다. PIN-29는
 
 ### MOTIFIN 제품 표현과 시안 정리
 
-PIN-52의 승인 디자인을 `/motifin/*` 실제 페이지에 적용했다. `app/motifin-content-layout.tsx`가 공통 RootLayout 아래 제품 테마·단일 main·월을 보존하는 하단 3탭을 소유하며, 최초 로딩·오류에서도 같은 제품 경계를 유지한다. `shared/ui/motifin`은 금융 API를 호출하지 않는 테마·제품 헤더·월 선택·카드·Dialog 시트를 제공한다. 각 `pages/finance-*`는 기존 loader/action과 owner/epoch query/command를 그대로 연결한다.
+`/motifin/*`는 공통 RootLayout과 같은 semantic token을 쓴다. `app/motifin-content-layout.tsx`가 단일 main과 월을 보존하는 3탭을 소유하며, 좁은 화면에서는 하단 고정, `lg` 이상에서는 작업 영역 안의 세로 탐색이다. 최초 로딩·오류에서도 같은 제품 경계를 유지한다. `shared/ui/motifin`은 금융 API를 호출하지 않는 제품 헤더·월 선택·카드·Dialog 시트를 제공한다. 각 `pages/finance-*`는 기존 loader/action과 owner/epoch query/command를 그대로 연결한다.
 
 거래 시트는 URL의 event, 리뷰 현금 근거는 flow, 자금 일정 날짜는 day로 선택하고 닫기·뒤로 가기에서 기존 월/필터를 보존한다. 거래 수정 fetcher key는 owner/epoch/event로 격리해 저장 후 최신 revision으로 편집기를 재생성해도 확인 결과를 유지한다. 합성 시안의 계산·메모리 액션·검토 도구·개발 전용 route는 사용자 요청으로 제거했다. 현재 MSW/회귀 fixture는 같은 제품 API 경로의 개발 검증용으로 유지한다. MSW는 브라우저 네트워크 직전 Origin이 아직 없는 경우 동일 origin referrer만 허용하며 실제 API의 Origin 검사는 변경하지 않는다.
 

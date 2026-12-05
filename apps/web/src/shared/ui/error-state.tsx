@@ -18,7 +18,7 @@ function ErrorState({
   return (
     <Card className="mx-auto w-full max-w-xl">
       <CardHeader>
-        <CardTitle>{title}</CardTitle>
+        <CardTitle className="type-page-title">{title}</CardTitle>
       </CardHeader>
       <CardContent className="grid gap-4">
         <Alert variant="destructive">

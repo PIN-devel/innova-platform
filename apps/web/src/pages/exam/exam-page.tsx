@@ -47,7 +47,7 @@ export default function ExamPage() {
   const curriculum = curriculumLocation(new URL(location.pathname + location.search, "https://innova.invalid"));
   if (curriculum) return <CurriculumPage key={`${curriculum.subjectId}:${location.key}`} {...curriculum} />;
   const selected = examLocation(new URL(location.pathname + location.search, "https://innova.invalid"));
-  return <><CurriculumSubjectNavigation /><ExamWorkspace key={`${selected.bankId}:${location.key}`} activeId={selected.bankId} urlView={selected.view} /></>;
+  return <div className="exam-workspace"><CurriculumSubjectNavigation /><ExamWorkspace key={`${selected.bankId}:${location.key}`} activeId={selected.bankId} urlView={selected.view} /></div>;
 }
 
 function ExamWorkspace({ activeId, urlView }: { activeId: string; urlView: ExamView }) {
@@ -130,6 +130,7 @@ function ExamWorkspace({ activeId, urlView }: { activeId: string; urlView: ExamV
   const activeStreak = progress.lastStudyDate === today || progress.lastStudyDate === addDaysKst(today, -1) ? progress.streakDays : 0;
   return <div className="exam-shell" aria-busy={isFetching}>
     <header className="exam-head"><div><strong>Exam Drill</strong><span>{bank.subject} · {bank.concepts.length}개 개념 · {bank.scenarios.length}개 사례</span></div></header>
+    {view !== "lesson" && <nav className="exam-tabs" aria-label="Exam Drill 메뉴">{([ ["home", "홈"], ["units", "유닛"], ["review", "오답"], ["mock", "모의"], ["settings", "설정"] ] as const).map(([id, label]) => <button key={id} aria-current={view === id ? "page" : undefined} onClick={() => { setMessage(""); setView(id); }}>{label}</button>)}</nav>}
     <div className="exam-main">
       {isFetching && <p role="status" className="mb-4 text-sm text-muted-foreground">문항 은행 갱신 중…</p>}
       {isError && !isFetching && <Alert variant="warning" className="mb-4"><AlertDescription className="flex flex-wrap items-center gap-2">문항 은행을 갱신하지 못했습니다. 마지막 조회 결과를 표시합니다. <Button variant="outline" onClick={() => void refresh()}>다시 시도</Button></AlertDescription></Alert>}
@@ -152,7 +153,6 @@ function ExamWorkspace({ activeId, urlView }: { activeId: string; urlView: ExamV
       {view === "result" && <section className="exam-stack"><div><p className="exam-eyebrow">학습 결과</p><h1>{progress.lastSession?.title ?? "결과"}</h1></div><div className="exam-score">{progress.lastSession?.answers.filter((answer) => answer.correct).length ?? 0}<span> / {progress.lastSession?.answers.length ?? 0}</span></div><div className="exam-list">{progress.lastSession?.answers.filter((answer) => !answer.correct).map((answer) => <div key={answer.exerciseId}><strong>{answer.prompt}</strong><p>정답: {answer.expected}</p></div>)}</div><div className="exam-actions"><button onClick={startReview}>오답 다시 풀기</button><button onClick={() => startLesson(recommendLesson(bank, progress.notes, todayKst()))}>다음 레슨</button><button onClick={() => setView("home")}>홈</button></div></section>}
       {view === "settings" && <section className="exam-stack"><div><h1>설정 · 데이터</h1><p>문항 은행은 PostgreSQL에 저장됩니다. 학습 기록의 통계와 ID만 현재 브라우저에 저장됩니다.</p></div><div className="exam-panel"><h2>오늘 목표</h2><div className="exam-actions"><button aria-pressed={progress.dailyGoalMin === 5} onClick={() => setGoal(5)}>5분</button><button aria-pressed={progress.dailyGoalMin === 15} onClick={() => setGoal(15)}>15분</button></div></div><div className="exam-panel"><h2>문항 은행</h2><label>불러오기 방식 <select value={importMode} onChange={(event) => setImportMode(event.target.value as "merge" | "replace")}><option value="merge">병합</option><option value="replace">교체</option></select></label><input type="file" accept=".json,application/json" aria-label="문항 JSON 불러오기" disabled={fetcher.state !== "idle"} onChange={(event) => { void importBank(event.target.files?.[0]); event.currentTarget.value = ""; }}/><div className="exam-actions"><button onClick={() => selectBank("aws-sap")}>기본 은행으로 돌아가기</button></div></div><div className="exam-panel"><h2>학습 기록</h2><p>문제 본문과 정답은 브라우저에 영구 저장하지 않습니다.</p><button className="exam-danger" onClick={() => { if (window.confirm("학습 기록을 지울까요? 문항 은행은 유지됩니다.")) reset(); }}>학습 기록 초기화</button></div></section>}
     </div>
-    {view !== "lesson" && <nav className="exam-tabs" aria-label="Exam Drill 메뉴">{([ ["home", "홈"], ["units", "유닛"], ["review", "오답"], ["mock", "모의"], ["settings", "설정"] ] as const).map(([id, label]) => <button key={id} aria-current={view === id ? "page" : undefined} onClick={() => { setMessage(""); setView(id); }}>{label}</button>)}</nav>}
   </div>;
 }
 

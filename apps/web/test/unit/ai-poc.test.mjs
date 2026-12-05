@@ -101,9 +101,9 @@ test("admin user sees AI Lab and MOTIFIN on home and can view /ai page", async (
   const homeHtml = await renderRoute("/", admin);
   assert.match(homeHtml, /href="\/ai"/);
   assert.match(homeHtml, /href="\/motifin\/review"/);
-  assert.match(homeHtml, /MOTIFIN →/);
+  assert.match(homeHtml, />MOTIFIN</);
   assert.match(homeHtml, /AI Lab/);
-  assert.match(homeHtml, /AI Lab \(PoC\) →/);
+  assert.match(homeHtml, />AI Lab</);
 
   const aiHtml = await renderRoute("/ai", admin);
   assert.match(aiHtml, /K-EXAONE 2\.5 실시간 스트리밍 채팅 PoC/);
