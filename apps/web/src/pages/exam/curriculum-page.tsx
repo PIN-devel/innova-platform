@@ -24,10 +24,10 @@ export default function CurriculumPage({ subjectId, chapterId, view }: { subject
   const refresh = useRouteRefresh([curriculumChaptersQuery(subjectId, epoch).queryKey]);
   if (blocked(query.error) || (!query.data && query.error)) return <ErrorState title="교재를 불러오지 못했습니다" description="접근 권한과 교재 상태를 확인해 주세요." action={<Retry retry={() => void refresh()} />} />;
   if (!query.data) return <Loading />;
-  return <div className="exam-shell"><CurriculumSubjectNavigation activeSubject={subjectId} /><header className="exam-head"><h1>{query.data.subject.title}</h1></header>
+  return <div className="exam-shell exam-workspace"><CurriculumSubjectNavigation activeSubject={subjectId} /><div className="exam-column"><header className="exam-head"><h1>{query.data.subject.title}</h1></header>
     {query.isFetching && <p role="status">교재 목록 갱신 중…</p>}{query.error && <p role="alert">마지막 조회 결과를 표시합니다. <Retry retry={() => void refresh()} /></p>}
     {chapterId ? <Chapter key={chapterId} subjectId={subjectId} chapterId={chapterId} view={view} /> : <section className="exam-main exam-stack"><h2>Chapter 선택</h2><div className="exam-list">{query.data.chapters.map((c) => <Link key={c.id} to={curriculumPath(subjectId, c.id)}>{c.number && `${c.number}. `}{c.title}</Link>)}</div></section>}
-  </div>;
+    </div></div>;
 }
 
 function Chapter({ subjectId, chapterId, view }: { subjectId: string; chapterId: string; view: string }) {

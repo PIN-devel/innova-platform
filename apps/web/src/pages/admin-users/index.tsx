@@ -32,8 +32,8 @@ export default function AdminUsersPage() {
     <CardHeader>
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div className="grid gap-1">
-          <p className="text-sm font-semibold uppercase tracking-widest text-primary">관리자</p>
-          <CardTitle className="text-2xl">승인 대기 사용자</CardTitle>
+          <p className="type-meta uppercase text-primary">관리자</p>
+          <CardTitle className="type-page-title">승인 대기 사용자</CardTitle>
           <CardDescription>승인하면 해당 사용자가 서비스를 이용할 수 있습니다.</CardDescription>
         </div>
       </div>
@@ -45,9 +45,9 @@ export default function AdminUsersPage() {
       {pendingUsers.data.length === 0
         ? <p className="rounded-lg border border-dashed border-border px-4 py-8 text-center text-sm text-muted-foreground">{pendingUsers.isError ? "마지막 조회 당시 승인 대기 중인 사용자가 없었습니다." : "현재 승인 대기 중인 사용자가 없습니다."}</p>
         : <ul className="divide-y divide-border">
-          {pendingUsers.data.map((user) => <li key={user.id} className="flex flex-wrap items-center justify-between gap-3 py-4 first:pt-0 last:pb-0">
-            <div className="grid gap-1">
-              <span className="font-medium text-foreground">{user.email}</span>
+          {pendingUsers.data.map((user) => <li key={user.id} className="flex flex-col gap-3 py-4 first:pt-0 last:pb-0 md:flex-row md:items-center md:justify-between">
+            <div className="grid min-w-0 gap-1">
+              <span className="font-medium break-all text-foreground">{user.email}</span>
               <span className="text-xs text-muted-foreground">승인 대기</span>
             </div>
             <div className="flex items-center gap-2">

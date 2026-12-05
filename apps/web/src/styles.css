@@ -32,20 +32,20 @@
 }
 
 :root {
-  --background: oklch(0.985 0.004 250);
-  --foreground: oklch(0.22 0.025 250);
+  --background: oklch(0.985 0.006 264);
+  --foreground: oklch(0.24 0.04 264);
   --card: oklch(1 0 0);
-  --card-foreground: oklch(0.22 0.025 250);
+  --card-foreground: oklch(0.24 0.04 264);
   --popover: oklch(1 0 0);
-  --popover-foreground: oklch(0.22 0.025 250);
-  --primary: oklch(0.48 0.12 245);
-  --primary-foreground: oklch(0.99 0.002 250);
-  --secondary: oklch(0.96 0.01 250);
-  --secondary-foreground: oklch(0.28 0.03 250);
-  --muted: oklch(0.96 0.01 250);
-  --muted-foreground: oklch(0.52 0.025 250);
-  --accent: oklch(0.94 0.025 245);
-  --accent-foreground: oklch(0.3 0.07 245);
+  --popover-foreground: oklch(0.24 0.04 264);
+  --primary: oklch(0.511 0.243 263.7);
+  --primary-foreground: oklch(0.99 0.005 264);
+  --secondary: oklch(0.96 0.012 264);
+  --secondary-foreground: oklch(0.3 0.05 264);
+  --muted: oklch(0.96 0.01 264);
+  --muted-foreground: oklch(0.48 0.03 264);
+  --accent: oklch(0.95 0.03 264);
+  --accent-foreground: oklch(0.34 0.14 264);
   --destructive: oklch(0.53 0.2 27);
   --success: oklch(0.94 0.04 155);
   --success-foreground: oklch(0.35 0.09 155);
@@ -53,22 +53,53 @@
   --warning: oklch(0.975 0.035 85);
   --warning-foreground: oklch(0.38 0.08 65);
   --warning-border: oklch(0.86 0.08 80);
-  --border: oklch(0.9 0.012 250);
-  --input: oklch(0.9 0.012 250);
-  --ring: oklch(0.58 0.12 245);
+  --border: oklch(0.9 0.015 264);
+  --input: oklch(0.9 0.015 264);
+  --ring: oklch(0.511 0.243 263.7);
   --radius: 0.625rem;
 }
 
-/* Real boxes reserve space for each target; no overlapping hit-area overlays. */
-:root :is(button, a[href], summary):not(.sr-only) {
+/* Touch size applies to controls, not inline text links. */
+:root :is(button, summary):not(.sr-only) {
   min-width: 44px;
   min-height: 44px;
 }
 
+:root :is(input, select, textarea):not([type="checkbox"], [type="radio"], [type="hidden"], .sr-only) {
+  min-height: 44px;
+}
+
+.touch-target {
+  min-width: 44px;
+  min-height: 44px;
+}
+
+@layer components {
+  .type-page-title {
+    font-size: 1.875rem;
+    line-height: 1.25;
+    font-weight: 600;
+    letter-spacing: -0.025em;
+  }
+  .type-section-title {
+    font-size: 1.125rem;
+    line-height: 1.4;
+    font-weight: 600;
+  }
+  .type-body {
+    font-size: 1rem;
+    line-height: 1.6;
+  }
+  .type-meta {
+    font-size: 0.75rem;
+    line-height: 1.5;
+    font-weight: 600;
+    letter-spacing: 0.04em;
+  }
+}
+
 @layer base {
-  a[href]:not(.sr-only) {
-    display: inline-flex;
-    align-items: center;
+  a[href] {
     max-width: 100%;
     overflow-wrap: anywhere;
   }

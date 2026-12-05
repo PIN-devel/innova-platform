@@ -91,8 +91,15 @@ export async function loginAsTestUser(page: Page, targetPath = "/"): Promise<voi
   await page.getByLabel("비밀번호", { exact: true }).fill(password);
   await page.getByRole("button", { name: "로그인" }).click();
 
-  await expect(page.getByRole("button", { name: "로그아웃" })).toBeVisible();
   if (targetPath && targetPath !== "/") {
     await expect(page).toHaveURL((url) => `${url.pathname}${url.search}` === targetPath);
+  }
+  const logout = page.getByRole("button", { name: "로그아웃" });
+  if ((page.viewportSize()?.width ?? 1280) < 1024) {
+    await page.getByRole("button", { name: "메뉴" }).click();
+    await expect(logout).toBeVisible();
+    await page.locator("#app-nav").getByRole("button", { name: "닫기" }).click();
+  } else {
+    await expect(logout).toBeVisible();
   }
 }

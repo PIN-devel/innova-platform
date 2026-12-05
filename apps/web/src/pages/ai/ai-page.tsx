@@ -61,16 +61,15 @@ export default function AiPage() {
   };
 
   return (
-    <div className="mx-auto flex w-full max-w-4xl flex-col gap-4 py-4 sm:py-6">
+    <div className="mx-auto flex w-full max-w-[45rem] flex-col gap-4">
       <Card className="flex flex-col shadow-sm">
         <CardHeader className="border-b border-border pb-4">
           <div className="flex flex-wrap items-center justify-between gap-3">
             <div className="flex flex-wrap items-center gap-2">
-              <span className="text-xs font-bold uppercase tracking-widest text-primary">
+              <span className="type-meta uppercase text-primary">
                 AI Lab
               </span>
-              <span className="text-muted-foreground">·</span>
-              <h1 className="text-lg font-semibold tracking-tight text-foreground">
+              <h1 className="type-section-title text-foreground">
                 K-EXAONE 2.5 실시간 스트리밍 채팅 PoC
               </h1>
               <span className="rounded-full bg-secondary px-2.5 py-0.5 text-xs font-semibold text-secondary-foreground">
@@ -132,7 +131,7 @@ export default function AiPage() {
                   </div>
 
                   <div
-                    className={`max-w-[85%] rounded-2xl px-4 py-3 text-sm leading-relaxed ${
+                    className={`max-w-[40rem] rounded-2xl px-4 py-3 text-sm leading-relaxed ${
                       msg.role === "user"
                         ? "bg-primary text-primary-foreground"
                         : "border border-border bg-card text-card-foreground shadow-xs"
