@@ -2,7 +2,7 @@ import type {FinanceManualRepository} from './finance-manual.js';
 import {buildFinanceReview,type BusinessDetail,type FinanceReview} from '@innova/contracts';
 import type {FinanceBusinessRepository} from './finance-business.js';
 import type {FinanceClassificationRepository} from './finance-classification.js';
-import {AppError} from '../errors.js';
+import {AppError} from '@innova/auth-kit';
 export interface FinanceReviewRepository {read(owner:string,month:string):Promise<FinanceReview>}
 export function createFinanceReviewRepository(business:FinanceBusinessRepository,classification:FinanceClassificationRepository,manual?:FinanceManualRepository):FinanceReviewRepository {
  return {async read(owner,month){for(let attempt=0;attempt<3;attempt++){

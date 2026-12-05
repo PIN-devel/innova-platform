@@ -25,7 +25,7 @@ Curriculum 삽화/다이어그램 에셋은 비공개 GCS 버킷(`gs://innova-as
 ## 환경 변수
 `.env.example`을 복사하여 `.env`를 생성합니다.
 - `DATABASE_URL`: `innova_learning` 연결 문자열
-- `AUTH_SERVICE_URL`: Auth 마이크로서비스(`innova-auth-api`) 기본 URL (예: 로컬 `http://127.0.0.1:3001`)
+- `AUTH_SERVICE_URL`: Auth 마이크로서비스(`innova-auth-api`) 기본 URL (예: 로컬 `http://127.0.0.1:8081`)
 - `JWT_SECRET`: Auth 서비스와 동일한 값 (32자 이상)
 - `CURRICULUM_ASSET_BUCKET`: GCS 버킷명 (기본: `innova-assets`)
 - `CURRICULUM_ASSET_ROOT`: (선택) 로컬 파일시스템 에셋 디렉토리 경로

@@ -20,22 +20,27 @@ export const examLoader = (client: QueryClient) => async ({ request, context }: 
   const curriculum = curriculumLocation(url);
   if (curriculum) {
     if (curriculum.path !== url.pathname + url.search) throw replace(curriculum.path);
-    await loadRouteQuery(client, curriculumSubjectsQuery(epoch), request, () => assertSessionVersion(client, epoch));
-    await loadRouteQuery(client, curriculumChaptersQuery(curriculum.subjectId, epoch), request, () => assertSessionVersion(client, epoch));
+    const loads = [
+      loadRouteQuery(client, curriculumSubjectsQuery(epoch), request, () => assertSessionVersion(client, epoch)),
+      loadRouteQuery(client, curriculumChaptersQuery(curriculum.subjectId, epoch), request, () => assertSessionVersion(client, epoch)),
+    ];
     if (curriculum.chapterId) {
-      await loadRouteQuery(client, curriculumChapterQuery(curriculum.subjectId, curriculum.chapterId, epoch), request, () => assertSessionVersion(client, epoch));
-      if (curriculum.view === "quiz") await loadRouteQuery(client, curriculumQuizQuery(curriculum.subjectId, curriculum.chapterId, epoch), request, () => assertSessionVersion(client, epoch));
+      loads.push(loadRouteQuery(client, curriculumChapterQuery(curriculum.subjectId, curriculum.chapterId, epoch), request, () => assertSessionVersion(client, epoch)));
+      if (curriculum.view === "quiz") {
+        loads.push(loadRouteQuery(client, curriculumQuizQuery(curriculum.subjectId, curriculum.chapterId, epoch), request, () => assertSessionVersion(client, epoch)));
+      }
     }
+    await Promise.all(loads);
     return null;
   }
+  const location = examLocation(url);
+  if (location.path !== url.pathname + url.search) throw replace(location.path);
   // Optional discovery must not disable the existing AWS SAP path on runtimes
   // where Curriculum is unavailable. Permission errors still block the page.
   try { await routeQuery(client, curriculumSubjectsQuery(epoch)); } catch (error) {
     assertSessionVersion(client, epoch);
     if (isCancelledError(error) || (error instanceof ApiError && [401, 403].includes(error.status))) throw error;
   }
-  const location = examLocation(url);
-  if (location.path !== url.pathname + url.search) throw replace(location.path);
   return loadRouteQuery(client, examBankQuery(location.bankId, epoch), request, () => assertSessionVersion(client, epoch));
 };
 

@@ -1,7 +1,7 @@
 import { ExamBankSchema, toValidationErrorDetails } from "@innova/contracts";
 import type { FastifyPluginAsync, FastifyReply, FastifyRequest } from "fastify";
 import { DEFAULT_EXAM_BANK_ID, type ExamRepository } from "../db/exam.js";
-import { AppError, invalidInput } from "../errors.js";
+import { AppError, invalidInput } from "@innova/auth-kit";
 
 export const examRoutes: FastifyPluginAsync<{
   repository: ExamRepository;

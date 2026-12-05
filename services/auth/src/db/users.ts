@@ -26,7 +26,7 @@ const columns = { id: users.id, email: users.email, passwordHash: users.password
 /**
  * Single source of truth user repository for `innova_auth`.
  */
-export function createUserRepository(db: Database, _options: { logger?: unknown } = {}): UserRepository {
+export function createUserRepository(db: Database): UserRepository {
   return {
     async findById(id) {
       const [user] = await db.select(columns).from(users).where(eq(users.id, id));

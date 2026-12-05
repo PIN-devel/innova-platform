@@ -1,11 +1,11 @@
 import type { AuthUser } from "@innova/contracts";
 import {
+  AUTH_COOKIE_NAME,
+  AppError,
   createRemoteUserLookup,
   resolveRuntimeIdTokenProvider,
   type GcpIdTokenProvider,
 } from "@innova/auth-kit";
-import { AUTH_COOKIE_NAME } from "../auth.js";
-import { AppError } from "../errors.js";
 
 const AUTH_REQUEST_TIMEOUT_MS = 5_000;
 

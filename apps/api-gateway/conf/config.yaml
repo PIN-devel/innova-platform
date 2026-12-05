@@ -10,6 +10,8 @@ apisix:
   node_listen: 8080             # Cloud Run default port
   enable_admin: false           # Admin API disabled in Stand-alone mode
   enable_control: false
+  ssl:
+    ssl_trusted_certificate: /etc/ssl/certs/ca-certificates.crt
 
 # DNS resolver configuration (Root level in APISIX schema)
 dns_resolver:
@@ -27,3 +29,5 @@ nginx_config:
     worker_connections: 10620
   http:
     client_max_body_size: 10m
+  http_server_configuration_snippet: |
+    proxy_ssl_verify_depth 5;

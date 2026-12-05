@@ -2,8 +2,7 @@ import { check, pgTable, text, timestamp } from "drizzle-orm/pg-core";
 import type { ApprovalStatus, UserRole } from "@innova/contracts";
 import { sql } from "drizzle-orm";
 
-// The auth service owns only `users`. The same definition is used for the
-// legacy monolith database while signup/approval changes are mirrored there.
+// The auth service exclusively owns `users` in its dedicated `innova_auth` database (ADR-0004).
 export const users = pgTable("users", {
   id: text("id").primaryKey(),
   email: text("email").notNull().unique(),

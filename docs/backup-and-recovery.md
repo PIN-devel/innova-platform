@@ -21,7 +21,7 @@
 | 도메인 / 자산 | 저장 위치 (테이블·자산) | 권위 원천 및 재생성 가능성 | 백업·보존 방식 | 접근·복구 책임 | 월 추가 비용 가정 |
 | --- | --- | --- | --- | --- | --- |
 | **Auth (`services/auth`)** | `innova_auth` (`users` 1개) | **유일 권위 원천** (재생성 불가) | Neon 6시간 PITR | Auth 서비스 전용 접속, 운영 관리자. 타 서비스 DB 직접 접속 금지 | \$0 (Neon 기본) |
-| **Learning (`services/learning`)** | `innova_learning` (`exam_*` 13개) | 로컬/관리자 원본(`private-data/` 등) + seed/import 스크립트로 **재생성 가능** | Neon 6시간 PITR + 원본 재적재 | Learning 서비스 전용 접속, 관리자 import | \$0 |
+| **Learning (`services/learning`)** | `innova_learning` (`exam_*` 3개, `curriculum_*` 9개 총 12개) | 로컬/관리자 원본(`private-data/` 등) + seed/import 스크립트로 **재생성 가능** | Neon 6시간 PITR + 원본 재적재 | Learning 서비스 전용 접속, 관리자 import | \$0 |
 | **Learning 비공개 에셋** | GCS `gs://innova-assets` | 로컬 `private-data/` 오프라인 원본으로 **재업로드 가능** | 추가 GCS Object Versioning 미도입, 로컬 원본 유지 | Learning 서비스 ADC 무키 읽기, 관리자 업로드 | \$0 (기존 GCS 할당 내) |
 | **Finance Raw·비즈니스 (`services/finance`)** | `innova_finance` (`finance_raw_*` 3개, `finance_business_*` 3개) | 원파일(PDF/XLSX)은 **사용자 로컬 보관**(서버 비보관). DB 암호화 행·정규화 결과는 재업로드 시 **재생성 가능** | Neon 6시간 PITR (초과 시 사용자 원파일 재업로드) | Finance 서비스 및 인증된 `owner_id`만 접근(관리자도 타인 금융 열람 불가) | \$0 |
 | **Finance 사용자 생성·보정·삭제** | `innova_finance` (`finance_manual_transactions`, `finance_classification_*`, `finance_schedule_*`, `finance_transaction_operations`, `finance_deleted_transactions` 7개) | **DB가 유일 저장소** (재생성 불가; 6시간 초과 시 수기 재입력 수용) | Neon 6시간 PITR. `finance_deleted_transactions`는 재업로드/복원 시 비부활 tombstone | Finance 서비스 및 해당 `owner_id`. 삭제 시 분류·일정 revision 이력(`*_revisions`) 즉시 폐기 | \$0 |

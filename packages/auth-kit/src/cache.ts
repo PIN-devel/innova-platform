@@ -16,6 +16,16 @@ interface MemoryCacheEntry {
 
 export function createInMemoryCacheStore(now: () => number = () => Date.now()): CacheStore {
   const entries = new Map<string, MemoryCacheEntry>();
+  const SWEEP_THRESHOLD = 1_000;
+
+  function sweepExpired(currentTime: number) {
+    if (entries.size < SWEEP_THRESHOLD) return;
+    for (const [k, v] of entries) {
+      if (v.expiresAtMs <= currentTime) {
+        entries.delete(k);
+      }
+    }
+  }
 
   function getActiveEntry(key: string): MemoryCacheEntry | undefined {
     const entry = entries.get(key);
@@ -39,9 +49,11 @@ export function createInMemoryCacheStore(now: () => number = () => Date.now()): 
         entries.delete(key);
         return;
       }
+      const currentTime = now();
+      sweepExpired(currentTime);
       entries.set(key, {
         raw: JSON.stringify(value),
-        expiresAtMs: now() + ttlMs,
+        expiresAtMs: currentTime + ttlMs,
       });
     },
 
@@ -51,10 +63,12 @@ export function createInMemoryCacheStore(now: () => number = () => Date.now()): 
 
     async setIfAbsent(key: string, value: string, ttlMs: number): Promise<boolean> {
       if (ttlMs <= 0) return false;
+      const currentTime = now();
+      sweepExpired(currentTime);
       if (getActiveEntry(key)) return false;
       entries.set(key, {
         raw: JSON.stringify(value),
-        expiresAtMs: now() + ttlMs,
+        expiresAtMs: currentTime + ttlMs,
       });
       return true;
     },

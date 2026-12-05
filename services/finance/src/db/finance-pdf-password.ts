@@ -4,7 +4,7 @@ import type {PdfPasswordStatus,PdfAttemptStart,PdfAttempt,PdfAttemptUse} from '@
 import type {createDatabase} from './client.js';
 import type {PdfPasswordCipher} from '../finance-pdf-crypto.js';
 import {financePdfSecrets as secrets,financePdfSecretAttempts as attempts} from './schema.js';
-import {AppError} from '../errors.js';
+import {AppError} from '@innova/auth-kit';
 export type PdfSecretContext={owner:string;sessionHash:string;authTime?:number};
 export interface PdfPasswordRepository {
  status(context:PdfSecretContext):Promise<PdfPasswordStatus>;

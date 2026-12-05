@@ -1,6 +1,9 @@
 import { useCallback, useEffect, useRef, useState } from "react";
+import { useQueryClient } from "@tanstack/react-query";
 import type { AiChatMessage, AiReasoningEffort } from "@innova/contracts";
 import { AiStreamError, streamAiChat } from "@/entities/ai/api";
+import { ApiError } from "@/shared/api/client";
+import { handleSessionApiError } from "@/features/auth/clear-protected-queries";
 
 export interface ChatMessage {
   id: string;
@@ -10,15 +13,39 @@ export interface ChatMessage {
   errorMessage?: string;
 }
 
+function buildApiHistory(history: readonly ChatMessage[], nextUser: ChatMessage): AiChatMessage[] {
+  const clean: AiChatMessage[] = [];
+  for (let i = 0; i < history.length; i++) {
+    const msg = history[i]!;
+    if (msg.role === "user") {
+      const next = history[i + 1];
+      if (next?.role === "assistant") {
+        if (next.status !== "error" && next.content.trim().length > 0) {
+          clean.push({ role: "user", content: msg.content }, { role: "assistant", content: next.content });
+        }
+        i += 1;
+      }
+    }
+  }
+  return [...clean, { role: nextUser.role, content: nextUser.content }].slice(-100);
+}
+
 export function useAiChat() {
+  const queryClient = useQueryClient();
   const [messages, setMessages] = useState<ChatMessage[]>([]);
   const [isStreaming, setIsStreaming] = useState(false);
   const [isCoolingDown, setIsCoolingDown] = useState(false);
   const [reasoningEffort, setReasoningEffort] = useState<AiReasoningEffort>("low");
   const abortControllerRef = useRef<AbortController | null>(null);
   const cooldownTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const inFlightRef = useRef(false);
+  const messagesRef = useRef<ChatMessage[]>([]);
   const isMountedRef = useRef(true);
   const nextIdRef = useRef(1);
+
+  useEffect(() => {
+    messagesRef.current = messages;
+  }, [messages]);
 
   // Clean up on component unmount
   useEffect(() => {
@@ -39,7 +66,8 @@ export function useAiChat() {
   const sendMessage = useCallback(
     async (rawText: string) => {
       const text = rawText.trim();
-      if (!text || isStreaming || isCoolingDown) return;
+      if (!text || inFlightRef.current || isStreaming || isCoolingDown) return;
+      inFlightRef.current = true;
 
       const seq = nextIdRef.current++;
       const userMessageId = `user-${Date.now()}-${seq}`;
@@ -58,21 +86,12 @@ export function useAiChat() {
         status: "streaming",
       };
 
-      const validHistory = messages.filter(
-        (m) => m.status !== "error" && m.content.trim().length > 0,
-      );
-      const updatedHistory: ChatMessage[] = [...validHistory, userMessage];
-      setMessages([...messages, userMessage, assistantMessage]);
+      const apiMessages = buildApiHistory(messagesRef.current, userMessage);
+      setMessages((prev) => [...prev, userMessage, assistantMessage]);
       setIsStreaming(true);
 
       const controller = new AbortController();
       abortControllerRef.current = controller;
-
-      // Prepare payload messages
-      const apiMessages: AiChatMessage[] = updatedHistory.map((m) => ({
-        role: m.role,
-        content: m.content,
-      }));
 
       let cooldownMs = 1_000;
       try {
@@ -101,8 +120,21 @@ export function useAiChat() {
           },
         });
       } catch (error) {
-        if (error instanceof AiStreamError && error.retryAfterMs) {
-          cooldownMs = Math.min(Math.max(error.retryAfterMs, 1_000), 10_000);
+        if (error instanceof AiStreamError) {
+          if (error.retryAfterMs) {
+            cooldownMs = Math.min(Math.max(error.retryAfterMs, 1_000), 10_000);
+          }
+          if (error.status === 401 || error.status === 403) {
+            handleSessionApiError(
+              queryClient,
+              new ApiError(error.message, error.status, {
+                error: {
+                  code: error.code ?? (error.status === 401 ? "UNAUTHORIZED" : "FORBIDDEN"),
+                  message: error.message,
+                },
+              }),
+            );
+          }
         }
         if (controller.signal.aborted) {
           setMessages((prev) =>
@@ -111,7 +143,7 @@ export function useAiChat() {
                 ? {
                     ...msg,
                     status: "aborted",
-                    content: msg.content || "(응답 생성이 중지되었습니다.)",
+                    content: msg.content,
                   }
                 : msg,
             ),
@@ -130,6 +162,7 @@ export function useAiChat() {
           );
         }
       } finally {
+        inFlightRef.current = false;
         if (abortControllerRef.current === controller) {
           abortControllerRef.current = null;
         }
@@ -148,7 +181,7 @@ export function useAiChat() {
         }
       }
     },
-    [isCoolingDown, isStreaming, messages, reasoningEffort],
+    [isCoolingDown, isStreaming, queryClient, reasoningEffort],
   );
 
   const stopStreaming = useCallback(() => {

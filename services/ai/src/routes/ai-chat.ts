@@ -7,7 +7,7 @@ import {
 import {
   AppError,
   apiErrorBody,
-  createAdminAuthGuard,
+  createApprovedAdminAuthGuard,
   invalidInput,
   type AuthUserLookup,
 } from "@innova/auth-kit";
@@ -28,10 +28,12 @@ export const aiChatRoutes: FastifyPluginAsync<AiChatRoutesOptions> = async (
   app,
   options,
 ) => {
-  const requireAdmin = createAdminAuthGuard(options.users);
+  const requireAdmin = createApprovedAdminAuthGuard(options.users);
   const provider = options.provider;
   const streamTimeoutMs = options.streamTimeoutMs ?? DEFAULT_STREAM_TIMEOUT_MS;
   const allowedOrigins = options.allowedOrigins ?? [
+    "http://localhost:5173",
+    "http://127.0.0.1:5173",
     "http://localhost:5174",
     "http://127.0.0.1:5174",
   ];

@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import type { ExerciseType } from "@/entities/bank";
-import type { DailyGoalMin, FinishedSession, NoteProgress, SessionLog } from "./types";
+import type { DailyGoalMin, FinishedSession, NoteProgress } from "./types";
 import { addDaysKst, todayKst } from "@/shared/lib/file";
 
 const KEY = "kb-arch.progress.v1";
@@ -18,12 +18,11 @@ export type ProgressData = {
   totalCorrect: number;
   lastSession: FinishedSession | null;
   lastMock: FinishedSession | null;
-  logs: SessionLog[];
 };
 
 const fresh = (): ProgressData => ({ notes: {}, wrongIds: [], wrongTypes: {}, todayDate: todayKst(), todayMinutes: 0,
   streakDays: 0, lastStudyDate: "", dailyGoalMin: 5, totalAnswered: 0, totalCorrect: 0,
-  lastSession: null, lastMock: null, logs: [] });
+  lastSession: null, lastMock: null });
 
 function withoutContent(progress: ProgressData): ProgressData {
   const session = (value: FinishedSession | null): FinishedSession | null => value && ({
@@ -41,11 +40,6 @@ function withoutContent(progress: ProgressData): ProgressData {
     lastStudyDate: progress.lastStudyDate, dailyGoalMin: progress.dailyGoalMin,
     totalAnswered: progress.totalAnswered, totalCorrect: progress.totalCorrect,
     lastSession: session(progress.lastSession), lastMock: session(progress.lastMock),
-    logs: progress.logs.map((log) => ({ sessionId: log.sessionId, kind: log.kind,
-      startedAt: log.startedAt, endedAt: log.endedAt,
-      answers: log.answers.map((answer) => ({ id: answer.id, type: answer.type,
-        correct: answer.correct, noteResults: answer.noteResults, given: "", ms: answer.ms })),
-    })),
   };
 }
 
@@ -67,8 +61,25 @@ export function chapterMastery(notes: ProgressData["notes"], ids: string[]): num
 }
 
 export function useProgress(userId: string) {
-  const [progress, setProgress] = useState<ProgressData>(() => initial(userId));
-  useEffect(() => { localStorage.setItem(progressKey(userId), JSON.stringify({ state: withoutContent(progress), version: 1 })); }, [progress, userId]);
+  const [state, setState] = useState<{ userId: string; data: ProgressData }>(() => ({
+    userId,
+    data: initial(userId),
+  }));
+  const progress = state.userId === userId ? state.data : initial(userId);
+  useEffect(() => {
+    try {
+      localStorage.setItem(progressKey(userId), JSON.stringify({ state: withoutContent(progress), version: 1 }));
+    } catch {
+      // Ignore storage quota or private browsing errors.
+    }
+  }, [progress, userId]);
+
+  const setProgress = (updater: ProgressData | ((previous: ProgressData) => ProgressData)) =>
+    setState((old) => {
+      const previous = old.userId === userId ? old.data : initial(userId);
+      const next = typeof updater === "function" ? updater(previous) : updater;
+      return { userId, data: next };
+    });
 
   const record = (session: FinishedSession) => setProgress((previous) => {
     const today = todayKst();
@@ -98,16 +109,12 @@ export function useProgress(userId: string) {
     const studied = session.kind === "lesson" || session.kind === "review" || minutes >= 10 || session.answers.length >= 6;
     const continuing = previous.lastStudyDate === today || previous.lastStudyDate === addDaysKst(today, -1);
     const streakDays = studied ? previous.lastStudyDate === today ? previous.streakDays || 1 : continuing ? previous.streakDays + 1 : 1 : previous.streakDays;
-    const log: SessionLog = { sessionId: session.sessionId, kind: session.kind, startedAt: session.startedAt,
-      endedAt: session.endedAt, answers: session.answers.map((answer) => ({ id: answer.noteId, type: answer.type,
-        correct: answer.correct, noteResults: answer.noteResults, given: answer.given, ms: answer.ms })) };
     return { ...previous, notes, wrongIds: wrongIds.slice(0, 80), wrongTypes,
       todayDate: today, todayMinutes: (previous.todayDate === today ? previous.todayMinutes : 0) + minutes,
       streakDays, lastStudyDate: studied ? today : previous.lastStudyDate,
       totalAnswered: previous.totalAnswered + session.answers.length,
       totalCorrect: previous.totalCorrect + session.answers.filter((answer) => answer.correct).length,
-      lastSession: session, lastMock: session.kind.startsWith("mock") ? session : previous.lastMock,
-      logs: [log, ...previous.logs].slice(0, 40) };
+      lastSession: session, lastMock: session.kind.startsWith("mock") ? session : previous.lastMock };
   });
 
   return { progress, record, setGoal: (goal: DailyGoalMin) => setProgress((old) => ({ ...old, dailyGoalMin: goal })),

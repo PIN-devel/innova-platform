@@ -2,9 +2,9 @@ FROM apache/apisix:3.19.0-debian
 
 USER root
 
-# Install gettext-base for envsubst
+# Install CA bundle for upstream TLS verification and gettext-base for envsubst
 RUN apt-get update \
-    && apt-get install -y --no-install-recommends gettext-base curl \
+    && apt-get install -y --no-install-recommends ca-certificates gettext-base curl \
     && rm -rf /var/lib/apt/lists/*
 
 WORKDIR /app

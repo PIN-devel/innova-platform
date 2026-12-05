@@ -4,7 +4,10 @@ import { describe, it } from "node:test";
 import Fastify from "fastify";
 import {
   AppError,
+  READINESS_TIMEOUT_MS,
   apiErrorBody,
+  createAdminAuthGuard,
+  createApprovedAdminAuthGuard,
   createGcpIdentityTokenProvider,
   createGcpPubSubPublisher,
   createHttpFanoutPublisher,
@@ -16,6 +19,7 @@ import {
   createUpstashRestDistributedLock,
   pubSubPushRoutes,
   resolveRuntimeIdTokenProvider,
+  runReadinessCheck,
 } from "../dist/index.js";
 
 function sampleEvent(overrides = {}) {
@@ -424,5 +428,90 @@ describe("GCP OIDC Identity Token Provider & RemoteUserLookup", () => {
     assert.equal(localCalls.length, 1);
     assert.equal(localCalls[0].headers["x-serverless-authorization"], undefined);
     assert.equal(resolveRuntimeIdTokenProvider({ enableIamAuth: false, targetUrl: "https://auth.example.run.app" }), undefined);
+  });
+});
+
+describe("InMemory eviction and readiness check", () => {
+  it("sweeps expired entries once memory store reaches threshold", async () => {
+    let now = 1_000;
+    const cache = createInMemoryCacheStore(() => now);
+    for (let i = 0; i < 1_000; i++) {
+      await cache.set(`old-${i}`, i, 100);
+    }
+    now += 200;
+    await cache.set("fresh", 1, 100);
+    assert.equal(await cache.get("old-0"), undefined);
+    assert.equal(await cache.get("fresh"), 1);
+
+    const lock = createInMemoryDistributedLock(() => now);
+    for (let i = 0; i < 1_000; i++) {
+      const lease = await lock.tryAcquire(`old-lock-${i}`, 100);
+      assert.ok(lease);
+    }
+    now += 200;
+    const freshLease = await lock.tryAcquire("fresh-lock", 100);
+    assert.ok(freshLease);
+  });
+
+  it("runReadinessCheck aborts and rejects when check exceeds timeout", async () => {
+    assert.equal(READINESS_TIMEOUT_MS, 3_000);
+    await runReadinessCheck(async () => {});
+    let aborted = false;
+    await assert.rejects(
+      () =>
+        runReadinessCheck(
+          (signal) =>
+            new Promise((_resolve, reject) => {
+              signal.addEventListener("abort", () => {
+                aborted = true;
+                reject(signal.reason);
+              });
+            }),
+          20,
+        ),
+      (err) => err instanceof Error && err.name === "TimeoutError",
+    );
+    assert.equal(aborted, true);
+  });
+
+  it("createApprovedAdminAuthGuard allows approved admin and blocks pending/rejected/member", async () => {
+    const usersById = new Map([
+      ["approved-admin", { id: "approved-admin", email: "a@example.com", role: "admin", approvalStatus: "approved" }],
+      ["pending-admin", { id: "pending-admin", email: "pa@example.com", role: "admin", approvalStatus: "pending" }],
+      ["rejected-admin", { id: "rejected-admin", email: "ra@example.com", role: "admin", approvalStatus: "rejected" }],
+      ["approved-member", { id: "approved-member", email: "m@example.com", role: "member", approvalStatus: "approved" }],
+    ]);
+    const lookup = { findById: async (id) => usersById.get(id) };
+    const requireAdmin = createAdminAuthGuard(lookup);
+    const requireApprovedAdmin = createApprovedAdminAuthGuard(lookup);
+
+    const makeReq = (sub) => ({
+      user: { sub },
+      authUser: null,
+      async jwtVerify() {},
+    });
+
+    // Bootstrap admin guard still allows pending admin
+    const bootstrapReq = makeReq("pending-admin");
+    await requireAdmin(bootstrapReq);
+    assert.equal(bootstrapReq.authUser?.id, "pending-admin");
+
+    // Approved admin passes strict guard
+    const okReq = makeReq("approved-admin");
+    await requireApprovedAdmin(okReq);
+    assert.equal(okReq.authUser?.id, "approved-admin");
+
+    await assert.rejects(
+      () => requireApprovedAdmin(makeReq("pending-admin")),
+      (err) => err instanceof AppError && err.statusCode === 403 && err.code === "APPROVAL_PENDING",
+    );
+    await assert.rejects(
+      () => requireApprovedAdmin(makeReq("rejected-admin")),
+      (err) => err instanceof AppError && err.statusCode === 403 && err.code === "SIGNUP_REJECTED",
+    );
+    await assert.rejects(
+      () => requireApprovedAdmin(makeReq("approved-member")),
+      (err) => err instanceof AppError && err.statusCode === 403 && err.code === "FORBIDDEN",
+    );
   });
 });

@@ -5,7 +5,7 @@ import type {FinanceManualRepository} from '../db/finance-manual.js';
 import type {FinanceClassificationRepository} from '../db/finance-classification.js';
 import type {FinanceRawRepository} from '../db/finance-raw.js';
 import {financeRevision} from '../db/finance-write-scope.js';
-import {AppError} from '../errors.js';
+import {AppError} from '@innova/auth-kit';
 import {financeWorkbook,type ExportSheet} from './workbook.js';
 const safe=(text:string)=>text.replace(/(?:\d[ -]?){8,20}/g,'[식별정보 가림]');
 export function createFinanceExport(db:ReturnType<typeof createDatabase>,business:FinanceBusinessRepository,manual:FinanceManualRepository,classification:FinanceClassificationRepository,raw:FinanceRawRepository){return async(owner:string,value:unknown)=>{

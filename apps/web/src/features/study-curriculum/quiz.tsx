@@ -9,11 +9,13 @@ export function CurriculumQuiz({ questions }: { questions: CurriculumQuizQuestio
   const [scores, setScores] = useState<(boolean | null)[]>([]);
   const [done, setDone] = useState(false);
   if (!questions.length) return <p>이 Chapter에 교재 Quiz가 없습니다.</p>;
-  if (done) return <section className="exam-stack"><h2>Quiz 결과</h2><p>{scores.filter((s) => s === true).length} / {questions.length} 정답</p>{scores.some((s) => s === null) && <p>자동 채점할 수 없는 문항이 있습니다.</p>}<button onClick={() => { setIndex(0); setScores([]); setDone(false); }}>다시 풀기</button></section>;
-  const question = questions[index]!;
-  return <section><p>{index + 1} / {questions.length} · 교재 Quiz</p><QuizQuestion key={question.id} question={question} onNext={(correct) => {
+  if (done) return <section className="exam-stack"><h2>Quiz 결과</h2><p>{scores.filter((s) => s === true).length} / {questions.length} 정답</p>{scores.some((s) => s === null) && <p>자동 채점할 수 없는 문항이 있습니다.</p>}<div className="exam-actions"><button type="button" onClick={() => { setIndex(0); setScores([]); setDone(false); }}>다시 풀기</button></div></section>;
+  const safeIndex = Math.min(index, questions.length - 1);
+  const question = questions[safeIndex];
+  if (!question) return null;
+  return <section><p>{safeIndex + 1} / {questions.length} · 교재 Quiz</p><QuizQuestion key={question.id} question={question} onNext={(correct) => {
     setScores((old) => [...old, correct]);
-    if (index + 1 === questions.length) setDone(true); else setIndex(index + 1);
+    if (safeIndex + 1 >= questions.length) setDone(true); else setIndex(safeIndex + 1);
   }} /></section>;
 }
 
@@ -29,7 +31,7 @@ function QuizQuestion({ question, onNext }: { question: CurriculumQuizQuestion; 
       <input type="hidden" name="intent" value="curriculum-grade" /><input type="hidden" name="questionId" value={question.id} /><input type="hidden" name="kind" value={question.kind} />
       {"choices" in question && <div className="exam-choices">{question.choices.map((choice, i) => <label className="curriculum-choice" key={choice.id}><input type={question.kind === "single-choice" ? "radio" : "checkbox"} name="choiceIds" value={choice.id} checked={choices.includes(choice.id)} disabled={busy || !!grade} onChange={() => setChoices((old) => question.kind === "single-choice" ? [choice.id] : old.includes(choice.id) ? old.filter((id) => id !== choice.id) : [...old, choice.id])} /><span>{i + 1}.</span><CurriculumContentView content={choice.content} /></label>)}</div>}
       {question.kind === "short-answer" && <label>답안<input className="exam-input" name="text" value={text} onChange={(e) => setText(e.target.value)} disabled={busy || !!grade} autoComplete="off" /></label>}
-      {!grade && <button className="exam-primary" disabled={busy || ("choices" in question && !choices.length) || (question.kind === "short-answer" && !text.length)}>{busy ? "채점 중…" : question.kind === "self-assessment" ? "평가 기준 보기" : "정답 확인"}</button>}
+      {!grade && <div className="exam-actions"><button type="submit" className="exam-primary" disabled={busy || ("choices" in question && !choices.length) || (question.kind === "short-answer" && !text.length)}>{busy ? "채점 중…" : question.kind === "self-assessment" ? "평가 기준 보기" : "정답 확인"}</button></div>}
     </fetcher.Form>
     {fetcher.data?.error && <p role="alert">{fetcher.data.error}</p>}
     {grade && <div className={grade.correct ? "exam-feedback correct" : "exam-feedback"} role="status"><strong>{grade.correct === null ? "자동 채점 불가" : grade.correct ? "정답" : "오답"}</strong><p>{grade.answer.status === "official" ? "교재 공식 답안" : grade.answer.status === "proposed" ? "검토 중인 제안 답안" : "답안 미확정"}</p>
@@ -40,7 +42,7 @@ function QuizQuestion({ question, onNext }: { question: CurriculumQuizQuestion; 
         {"sampleAnswer" in grade.answer && grade.answer.sampleAnswer && <CurriculumContentView content={grade.answer.sampleAnswer} />}
         {grade.answer.explanation && <><h3>교재 해설</h3><CurriculumContentView content={grade.answer.explanation} /></>}
       </>}
-      <button onClick={() => onNext(grade.correct)}>다음 / 결과</button>
+      <div className="exam-actions"><button type="button" onClick={() => onNext(grade.correct)}>다음 / 결과</button></div>
     </div>}
   </div>;
 }

@@ -1,6 +1,6 @@
 import { readFile, realpath } from "node:fs/promises";
 import { resolve, sep, extname } from "node:path";
-import { AppError } from "./errors.js";
+import { AppError } from "@innova/auth-kit";
 
 export type CurriculumAssetReader = (key: string) => Promise<{ bytes: Buffer; contentType: string } | undefined>;
 const types: Record<string, string> = {
@@ -41,6 +41,7 @@ export type GcsTokenProvider = () => Promise<string | undefined>;
 const METADATA_TOKEN_URL = "http://metadata.google.internal/computeMetadata/v1/instance/service-accounts/default/token";
 const TOKEN_EXPIRY_SAFETY_MS = 60_000;
 const METADATA_TIMEOUT_MS = 2_000;
+const GCS_FETCH_TIMEOUT_MS = 10_000;
 
 export interface MetadataTokenProviderOptions {
   metadataUrl?: string;
@@ -104,17 +105,27 @@ export function createGcsCurriculumAssetReader({
     const contentType = assetContentType(key);
     if (!bucket || !contentType) return undefined;
     try {
-      const activeToken = token ?? (effectiveTokenProvider ? await effectiveTokenProvider() : undefined);
       const encodedKey = encodeURIComponent(key);
       const url = `https://storage.googleapis.com/storage/v1/b/${encodeURIComponent(bucket)}/o/${encodedKey}?alt=media`;
-      const headers: Record<string, string> = {};
-      if (activeToken) headers["Authorization"] = `Bearer ${activeToken}`;
+      const buildHeaders = async (): Promise<Record<string, string>> => {
+        const activeToken = token ?? (effectiveTokenProvider ? await effectiveTokenProvider() : undefined);
+        const headers: Record<string, string> = {};
+        if (activeToken) headers["Authorization"] = `Bearer ${activeToken}`;
+        return headers;
+      };
 
-      const response = await fetchFn(url, { headers });
-      if (response.status === 404) return undefined;
-      if (response.status === 401 && effectiveTokenProvider?.reset) {
+      let response = await fetchFn(url, {
+        headers: await buildHeaders(),
+        signal: AbortSignal.timeout(GCS_FETCH_TIMEOUT_MS),
+      });
+      if (response.status === 401 && !token && effectiveTokenProvider?.reset) {
         effectiveTokenProvider.reset();
+        response = await fetchFn(url, {
+          headers: await buildHeaders(),
+          signal: AbortSignal.timeout(GCS_FETCH_TIMEOUT_MS),
+        });
       }
+      if (response.status === 404) return undefined;
       if (!response.ok) {
         throw new Error(`GCS response error: status ${response.status}`);
       }

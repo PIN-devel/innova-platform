@@ -1,6 +1,5 @@
 import type { AuthUser } from "@innova/contracts";
-import { createRemoteUserLookup, type GcpIdTokenProvider } from "@innova/auth-kit";
-import { AUTH_COOKIE_NAME } from "../auth.js";
+import { AUTH_COOKIE_NAME, createRemoteUserLookup, type GcpIdTokenProvider } from "@innova/auth-kit";
 
 /**
  * Auth service boundary for the Learning microservice.

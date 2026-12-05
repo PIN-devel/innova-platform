@@ -6,7 +6,7 @@ import type {createDatabase} from './client.js';
 import type {FinanceBusinessRepository} from './finance-business.js';
 import type {FinanceClassificationRepository} from './finance-classification.js';
 import type {RawCipher} from '../finance-raw-crypto.js';
-import {AppError,invalidInput} from '../errors.js';
+import {AppError,invalidInput} from '@innova/auth-kit';
 import {financeScheduleWorkspaces as workspaces,financeScheduleRevisions as revisions} from './schema.js';
 export interface FinanceScheduleRepository {read(owner:string,month:string):Promise<ScheduleView>;change(owner:string,month:string,command:ScheduleCommand):Promise<ScheduleView>}
 const aad=(owner:string,revision:number,kind:string)=>JSON.stringify(['finance-schedule',1,owner,revision,kind]);

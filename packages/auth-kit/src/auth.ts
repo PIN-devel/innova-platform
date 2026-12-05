@@ -6,8 +6,7 @@ import { AppError } from "./errors.js";
 
 /**
  * Shared session cookie name for every Innova service.
- * The gateway bridges Firebase Hosting's `__session` cookie to this name
- * (and to the legacy `exam_drill_auth` name while Render still reads it).
+ * The gateway bridges Firebase Hosting's `__session` cookie to this name.
  */
 export const AUTH_COOKIE_NAME = process.env.AUTH_COOKIE_NAME || "innova_auth";
 export const JWT_EXPIRES_IN = "15m";
@@ -334,6 +333,16 @@ export function createAdminAuthGuard(users: AuthUserLookup) {
     }
     if (request.authUser.approvalStatus === "rejected") {
       throw new AppError(403, "SIGNUP_REJECTED", "Signup request was rejected");
+    }
+  };
+}
+
+export function createApprovedAdminAuthGuard(users: AuthUserLookup) {
+  const requireAdmin = createAdminAuthGuard(users);
+  return async (request: FastifyRequest) => {
+    await requireAdmin(request);
+    if (request.authUser?.approvalStatus !== "approved") {
+      throw new AppError(403, "APPROVAL_PENDING", "Account approval is pending");
     }
   };
 }

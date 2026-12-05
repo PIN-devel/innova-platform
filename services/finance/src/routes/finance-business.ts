@@ -4,7 +4,7 @@ import type { FinanceBusinessRepository } from '../db/finance-business.js';
 import type {FinanceClassificationRepository} from '../db/finance-classification.js';
 import type {FinanceReviewRepository} from '../db/finance-review.js';
 import type {FinanceScheduleRepository} from '../db/finance-schedule.js';
-import { AppError, invalidInput } from '../errors.js';
+import { AppError, invalidInput } from '@innova/auth-kit';
 export async function financeBusinessRoutes(app:FastifyInstance,{repository,classification,review,schedule,requireAuth,allowedOrigins}:{repository:FinanceBusinessRepository;classification?:FinanceClassificationRepository;review?:FinanceReviewRepository;schedule?:FinanceScheduleRepository;requireAuth:(request:FastifyRequest)=>Promise<void>;allowedOrigins:string[]}) {
   app.addHook('onRequest',async(request,reply)=>{
     reply.header('Cache-Control','no-store').header('Vary','Cookie');

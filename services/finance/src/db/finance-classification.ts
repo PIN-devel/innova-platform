@@ -5,12 +5,19 @@ import {applyClassification,classificationCommandSchema,classificationStateSchem
 import type {createDatabase} from './client.js';
 import type {FinanceBusinessRepository} from './finance-business.js';
 import type {RawCipher} from '../finance-raw-crypto.js';
-import {AppError,invalidInput} from '../errors.js';
+import {AppError,invalidInput} from '@innova/auth-kit';
 import {financeClassificationWorkspaces as workspaces,financeClassificationRevisions as revisions} from './schema.js';
 export interface FinanceClassificationRepository {read(owner:string):Promise<ClassificationView>;change(owner:string,command:ClassificationCommand):Promise<ClassificationView>}
 const aad=(owner:string,revision:number,kind:string)=>JSON.stringify(['finance-classification',1,owner,revision,kind]);
 export function createFinanceClassificationRepository(db:ReturnType<typeof createDatabase>,business:FinanceBusinessRepository,cipher:RawCipher,manual?:FinanceManualRepository):FinanceClassificationRepository {
- async function sources(owner:string){const list=await business.list(owner),details:BusinessDetail[]=[];let count=0;for(const d of list.documents){if(d.kind!=='kb-card-xlsx')continue;count+=d.eventCount;if(count>10000)throw new AppError(503,'INTERNAL_ERROR','Classification history requires review');const detail=d.state==='accepted'?await business.find(owner,d.id):{document:d,events:[]};if(detail)details.push(detail);}return details;}
+ async function sources(owner:string){
+  const list=await business.list(owner),cardDocs=list.documents.filter(d=>d.kind==='kb-card-xlsx');
+  let count=0;for(const d of cardDocs){count+=d.eventCount;if(count>10000)throw new AppError(503,'INTERNAL_ERROR','Classification history requires review');}
+  const details:BusinessDetail[]=[],accepted=cardDocs.filter(d=>d.state==='accepted');
+  for(const d of cardDocs)if(d.state!=='accepted')details.push({document:d,events:[]});
+  for(let index=0;index<accepted.length;index+=8){const batch=await Promise.all(accepted.slice(index,index+8).map(d=>business.find(owner,d.id)));for(const detail of batch)if(detail)details.push(detail);}
+  return details;
+ }
  const decode=(owner:string,revision:number,payload:string)=>classificationStateSchema.parse(cipher.open(payload,aad(owner,revision,'state')));
  async function current(owner:string){const [row]=await db.select().from(workspaces).where(eq(workspaces.ownerId,owner));return {revision:row?.revision??0,state:row?decode(owner,row.revision,row.payloadCiphertext):emptyClassification(),updatedAt:row?.updatedAt.toISOString()??null};}
  const repository:FinanceClassificationRepository={
