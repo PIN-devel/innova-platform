@@ -26,7 +26,7 @@ if [ "$LAST_LINE" != "#END" ]; then
 fi
 echo "==> [validate-config] #END marker check passed."
 
-# 2. Check root-level dns_resolver and trusted CA bundle in config.yaml
+# 2. Check root-level dns_resolver, trusted CA bundle, and verify depth in config.yaml
 if ! grep -q "^dns_resolver:" "$CONFIG_YAML"; then
   echo "Error: $CONFIG_YAML must define 'dns_resolver:' at root level."
   exit 1
@@ -35,7 +35,11 @@ if ! grep -q "ssl_trusted_certificate:" "$CONFIG_YAML"; then
   echo "Error: $CONFIG_YAML must configure 'ssl_trusted_certificate:' under apisix.ssl."
   exit 1
 fi
-echo "==> [validate-config] Root-level dns_resolver and ssl_trusted_certificate checks passed."
+if ! grep -q "proxy_ssl_verify_depth" "$CONFIG_YAML"; then
+  echo "Error: $CONFIG_YAML must configure 'proxy_ssl_verify_depth' for upstream HTTPS certificate chains."
+  exit 1
+fi
+echo "==> [validate-config] Root-level dns_resolver, ssl_trusted_certificate, and proxy_ssl_verify_depth checks passed."
 
 # 3. Check upstream TLS verification and legacy cookie cleanup in apisix.yaml.template
 if grep -q "verify: false" "$TEMPLATE_YAML"; then

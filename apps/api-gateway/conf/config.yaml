@@ -29,3 +29,5 @@ nginx_config:
     worker_connections: 10620
   http:
     client_max_body_size: 10m
+  http_server_configuration_snippet: |
+    proxy_ssl_verify_depth 5;
