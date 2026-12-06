@@ -44,6 +44,7 @@
 | `docs/documentation-policy.md` | 이 문서; 3원 원천·명명·참조·정량 채점 기준 |
 | `docs/ai-workflow.md` | 조사·구현·검증·전달과 읽기 범위 |
 | `docs/git-workflow.md` | Git 병합·릴리스·정리 기준 |
+| `docs/node-version-upgrade.md` | Node.js 런타임 버전 업데이트 표준 대상 파일·검증 기준 |
 | `docs/linear-workflow.md` | 이슈 관리와 자동화 경계 |
 | `docs/adr/*.md` | 중대 아키텍처 결정의 배경·대안·영향 기록; 불변성 유지 ([ADR-0001](./adr/0001-record-architecture-decisions.md), [ADR-0006](./adr/0006-adopt-notion-service-catalog-and-three-way-docs-sot.md)) |
 | `docs/database-migrations.md` | 서비스 DB 스키마 변경·신규 테이블 메타데이터 기준·dev 검증·복구 준비와 변경별 기록 양식 |
