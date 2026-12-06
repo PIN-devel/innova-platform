@@ -20,6 +20,7 @@
 
 | 파일 | 처리 기준 | 비고 |
 | --- | --- | --- |
+| `.github/workflows/ci.yml` | 수정 불필요 (`.node-version` 자동 참조) | `node-version-file: .node-version` 사용 (PR/push 공용 검증) |
 | `.github/workflows/deploy-production.yml` | 수정 불필요 (`.node-version` 자동 참조) | `node-version-file: .node-version` 사용 및 `.node-version` 변경 감지 경로 포함 |
 | `.github/workflows/web-e2e.yml` | 수정 불필요 (`.node-version` 자동 참조) | `node-version-file: .node-version` 사용 및 `.node-version` 트리거 포함 |
 | `apps/api-gateway/Dockerfile` | 비대상 | `apache/apisix` 기반이며 Node.js 미사용 |

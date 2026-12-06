@@ -191,7 +191,7 @@ function ExamPlayer({ session, onFinish, onExit }: { session: LessonSession; onF
     if (finished.current) return;
     finished.current = true;
     const mockElapsed = mock ? recordCurrentItemElapsed(timing.current) : undefined;
-    onFinish(session.exercises.map((ex) => saved[ex.id] ?? answer(ex, drafts[ex.id] ?? null, false, mockElapsed?.[ex.id])));
+    onFinish(session.exercises.map((ex) => saved[ex.id] ?? answer(ex, drafts[ex.id] ?? null, false, mock ? (mockElapsed?.[ex.id] ?? 0) : undefined)));
   }, [answer, drafts, mock, onFinish, saved, session.exercises]);
   const moveMockTo = useCallback((nextPosition: number) => {
     timing.current = switchMockExercise(timing.current, session.exercises[nextPosition]!.id);

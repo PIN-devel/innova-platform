@@ -17,7 +17,7 @@
 #      Optional:
 #      - FINANCE_PDF_PASSWORD_KEYRING (JSON key map {"v1":"<64-hex>"})
 #      - FINANCE_PDF_PASSWORD_ACTIVE_KEY_VERSION (e.g. v1)
-#      - INTERNAL_EVENT_TOKEN (shared token protecting /internal/events/* webhooks)
+#      - INTERNAL_EVENT_TOKEN (required for /internal/events/* webhooks when NODE_ENV=production)
 #      - UPSTASH_REDIS_REST_URL / UPSTASH_REDIS_REST_TOKEN (defaults to InMemory fallback when unset)
 #      - CURRICULUM_ASSET_ROOT (container path for private curriculum assets, e.g. /app/curriculum-assets when mounted)
 #      - CURRICULUM_ASSET_HOST_DIR (host path to bind-mount when using CURRICULUM_ASSET_ROOT)
