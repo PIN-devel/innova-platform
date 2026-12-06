@@ -10,8 +10,8 @@ import {createPdfPasswordRepository,type PdfSecretContext} from '../src/db/finan
 import {createFinanceRawRepository} from '../src/db/finance-raw.js';
 import {createRawCipher} from '../src/finance-raw-crypto.js';
 import {buildApp} from '../src/app.js';
-import {createApplicationLogger} from '@innova/auth-kit';
-import type {UserLookup} from '../src/db/users.js';
+import {AppError,createApplicationLogger} from '@innova/auth-kit';
+import {createUserLookup,type UserLookup} from '../src/db/users.js';
 import {bankSource} from './fixtures/finance-raw.js';
 const keys=JSON.stringify({v1:'cd'.repeat(32),v2:'ef'.repeat(32)}),secret='SYNTHETIC_PDF_PASSWORD_63';
 async function fixture(){const pg=new PGlite(),journal=JSON.parse(await readFile(new URL('../drizzle/meta/_journal.json',import.meta.url),'utf8'));for(const e of journal.entries)await pg.exec(await readFile(new URL(`../drizzle/${e.tag}.sql`,import.meta.url),'utf8'));const owner=randomUUID(),other=randomUUID(),admin=randomUUID();const query=async(sql:string,params:unknown[],options?:{arrayMode?:boolean})=>{const r=await pg.query(sql,params);return {...r,rowCount:r.affectedRows??r.rows.length,rows:options?.arrayMode?r.rows.map(r=>Object.values(r as object)):r.rows};};const db=drizzle({client:Object.assign(query,{query}) as unknown as NeonQueryFunction<false,false>});let now=new Date();const clock=()=>now,cipher=createPdfPasswordCipher(keys,'v1'),repo=createPdfPasswordRepository(db,cipher,clock),raw=createFinanceRawRepository(db,createRawCipher('ab'.repeat(32))),context=(id=owner):PdfSecretContext=>({owner:id,sessionHash:createHash('sha256').update(id).digest('hex'),authTime:Math.floor(now.getTime()/1000)}),begin=async(purpose:'save'|'use'|'delete'|'rotate',revision:number,id=owner)=>{const ctx=context(id),a=await repo.begin(ctx,{attemptId:randomUUID(),purpose,expectedRevision:revision},async()=>{throw Error('Recent signed authentication must not prompt twice');});return {ctx,input:{attemptId:a.attemptId,expectedRevision:a.revision}};};return {pg,db,owner,other,admin,clock,repo,raw,cipher,context,begin,advance:(ms=301000)=>{now=new Date(now.getTime()+ms);}};}
@@ -27,3 +27,65 @@ test('PDF API requires approved owner, actor, origin and account reauthenticatio
 
 
 test('using a recent attempt does not slide the five-minute reauthentication window',async t=>{const f=await fixture();t.after(()=>f.pg.close());const ctx={...f.context(),authTime:undefined},saved=await f.repo.begin(ctx,{attemptId:randomUUID(),purpose:'save',expectedRevision:0,accountPassword:'synthetic-account'},async()=>true);await f.repo.save(ctx,{attemptId:saved.attemptId,expectedRevision:0},secret);f.advance(240000);const use=await f.repo.begin(ctx,{attemptId:randomUUID(),purpose:'use',expectedRevision:1},async()=>{throw Error('Fresh attempt should use the original authentication time');});f.advance(61000);await assert.rejects(f.repo.reveal(ctx,{attemptId:use.attemptId,expectedRevision:1}));await assert.rejects(f.repo.begin(ctx,{attemptId:randomUUID(),purpose:'save',expectedRevision:1},async()=>true));assert.equal((await f.repo.status(ctx)).reauthRequired,true);});
+
+test('Auth verification failures return 503 without committing rate count or unauthenticated attempts',async t=>{
+ const f=await fixture();t.after(()=>f.pg.close());
+ let mode:'500'|'403'|'network'|'401'|'200'='500';
+ let resetCount=0;
+ const lookup=createUserLookup({
+  authServiceUrl:'https://auth.example.invalid',
+  signSessionToken:id=>`session-${id}`,
+  enableIamAuth:true,
+  idTokenProvider:Object.assign(async()=>'id-token-1',{reset:()=>{resetCount+=1;}}),
+  fetchImpl:async url=>{
+   const path=new URL(String(url)).pathname;
+   if(path==='/api/auth/me'){
+    return new Response(JSON.stringify({user:{id:f.owner,email:'synthetic@example.invalid',role:'member',approvalStatus:'approved'}}),{status:200,headers:{'content-type':'application/json'}});
+   }
+   if(mode==='network')throw new Error('ECONNREFUSED');
+   if(mode==='500')return new Response('unavailable',{status:500});
+   if(mode==='403')return new Response('forbidden',{status:403});
+   if(mode==='401')return new Response('invalid',{status:401});
+   return new Response(JSON.stringify({user:{id:f.owner,email:'synthetic@example.invalid',role:'member',approvalStatus:'approved'}}),{status:200,headers:{'content-type':'application/json'}});
+  },
+ });
+
+ await assert.rejects(()=>lookup.verifyPassword!(f.owner,'pw'),(err:unknown)=>err instanceof AppError&&err.statusCode===503&&err.code==='INTERNAL_ERROR');
+ mode='403';
+ await assert.rejects(()=>lookup.verifyPassword!(f.owner,'pw'),(err:unknown)=>err instanceof AppError&&err.statusCode===503&&err.code==='INTERNAL_ERROR');
+ assert.equal(resetCount,1);
+ mode='network';
+ await assert.rejects(()=>lookup.verifyPassword!(f.owner,'pw'),(err:unknown)=>err instanceof AppError&&err.statusCode===503&&err.code==='INTERNAL_ERROR');
+ mode='401';
+ assert.equal(await lookup.verifyPassword!(f.owner,'pw'),false);
+ mode='200';
+ assert.equal(await lookup.verifyPassword!(f.owner,'pw'),true);
+
+ // Route + repository: non-AppError and 503 AppError must return 503 and leave DB untouched
+ let routeVerifyMode:'503'|'throw-raw'|'false'='503';
+ const users:UserLookup={
+  findById:async id=>({id,email:'synthetic@example.invalid',role:'member',approvalStatus:'approved'}),
+  verifyPassword:async()=>{
+   if(routeVerifyMode==='503')throw new AppError(503,'INTERNAL_ERROR','Password verification unavailable');
+   if(routeVerifyMode==='throw-raw')throw new Error('unexpected transport failure');
+   return false;
+  },
+ };
+ const app=buildApp({logger:false,userLookup:users,financeRawRepository:f.raw,financePdfPasswordRepository:f.repo,jwtSecret:'synthetic-only-secret-thirty-two-characters'});
+ t.after(()=>app.close());await app.ready();
+ const token=app.jwt.sign({sub:f.owner}),headers={cookie:'innova_auth='+token,'x-expected-user':f.owner,'x-finance-request':'1',origin:'http://localhost:5174'};
+ const res503=await app.inject({method:'POST',url:'/api/finance/pdf-password/attempts',headers,payload:{attemptId:randomUUID(),purpose:'save',expectedRevision:0,accountPassword:'pw'}});
+ assert.equal(res503.statusCode,503);
+ routeVerifyMode='throw-raw';
+ const resRaw=await app.inject({method:'POST',url:'/api/finance/pdf-password/attempts',headers,payload:{attemptId:randomUUID(),purpose:'save',expectedRevision:0,accountPassword:'pw'}});
+ assert.equal(resRaw.statusCode,503);
+ assert.equal((await f.pg.query('select * from finance_pdf_secrets where owner_id=$1',[f.owner])).rows.length,0);
+ assert.equal((await f.pg.query('select * from finance_pdf_secret_attempts where owner_id=$1',[f.owner])).rows.length,0);
+
+ // Wrong password returns 401 and increments rate_count without inserting an unauthenticated attempt row
+ routeVerifyMode='false';
+ const res401=await app.inject({method:'POST',url:'/api/finance/pdf-password/attempts',headers,payload:{attemptId:randomUUID(),purpose:'save',expectedRevision:0,accountPassword:'wrong'}});
+ assert.equal(res401.statusCode,401);
+ assert.equal((await f.pg.query<{rate_count:number}>('select rate_count from finance_pdf_secrets where owner_id=$1',[f.owner])).rows[0]?.rate_count,1);
+ assert.equal((await f.pg.query('select * from finance_pdf_secret_attempts where owner_id=$1',[f.owner])).rows.length,0);
+});

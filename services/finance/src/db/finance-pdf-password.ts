@@ -53,27 +53,41 @@ export function createPdfPasswordRepository(db:ReturnType<typeof createDatabase>
   async begin(c,input,verify){
    if(input.purpose!=='delete'&&!cipher)throw unavailable();const prior=await attempt(c,input.attemptId);
    if(prior){if(prior.purpose===input.purpose&&validAttempt(c,prior,{attemptId:input.attemptId,expectedRevision:input.expectedRevision},input.purpose))return {attemptId:prior.id,revision:prior.expectedRevision,expiresAt:prior.expiresAt.toISOString(),expiresInMs:Math.min(600000,Math.max(0,prior.expiresAt.getTime()-clock().getTime()))};throw conflict();}
-   const now=clock().toISOString(),expires=new Date(clock().getTime()+600000).toISOString();
-   await db.delete(attempts).where(and(eq(attempts.ownerId,c.owner),lt(attempts.expiresAt,clock())));
-   const result=await db.execute(sql`with actor as (select ${c.owner}::text as id), admitted as (
-    insert into finance_pdf_secrets(owner_id,id,revision,created_at,rate_started_at,rate_count)
+   const nowMs=clock().getTime(),now=new Date(nowMs).toISOString(),expires=new Date(nowMs+600000).toISOString();
+   await db.delete(attempts).where(and(eq(attempts.ownerId,c.owner),lt(attempts.expiresAt,new Date(nowMs))));
+   const currentBefore=await head(c.owner);
+   if(currentBefore){
+    if(currentBefore.revision!==input.expectedRevision)throw conflict();
+    if(currentBefore.rateCount>=5&&currentBefore.rateStartedAt.getTime()>nowMs-300000)throw new AppError(429,'RATE_LIMITED','Try again after five minutes');
+    if((input.purpose==='use'||input.purpose==='rotate')&&!currentBefore.payloadCiphertext)throw conflict();
+   }else if(input.expectedRevision!==0||input.purpose==='use'||input.purpose==='rotate'){
+    throw conflict();
+   }
+   const admitRate=(owner:string,expectedRevision:number)=>sql`insert into finance_pdf_secrets(owner_id,id,revision,created_at,rate_started_at,rate_count)
     select id,${randomUUID()},0,${now}::timestamptz,${now}::timestamptz,1 from actor
     on conflict(owner_id) do update set
      rate_started_at=case when finance_pdf_secrets.rate_started_at<=${now}::timestamptz-interval '5 minutes' then ${now}::timestamptz else finance_pdf_secrets.rate_started_at end,
      rate_count=case when finance_pdf_secrets.rate_started_at<=${now}::timestamptz-interval '5 minutes' then 1 else finance_pdf_secrets.rate_count+1 end
-    where finance_pdf_secrets.revision=${input.expectedRevision} and (finance_pdf_secrets.rate_count<5 or finance_pdf_secrets.rate_started_at<=${now}::timestamptz-interval '5 minutes') and exists(select 1 from actor)
-    returning owner_id,revision,payload_ciphertext
+    where finance_pdf_secrets.revision=${expectedRevision} and (finance_pdf_secrets.rate_count<5 or finance_pdf_secrets.rate_started_at<=${now}::timestamptz-interval '5 minutes') and exists(select 1 from actor)
+    returning owner_id,revision,payload_ciphertext`;
+   let authenticatedAt=await fresh(c);
+   if(!authenticatedAt){
+    if(!input.accountPassword||!await verify(input.accountPassword)){
+     const bumped=await db.execute(sql`with actor as (select ${c.owner}::text as id) ${admitRate(c.owner,input.expectedRevision)}`);
+     if(!bumped.rows.length){const latest=await head(c.owner);if(latest?.revision===input.expectedRevision&&latest.rateCount>=5)throw new AppError(429,'RATE_LIMITED','Try again after five minutes');throw conflict();}
+     throw new AppError(401,'INVALID_CREDENTIALS','Account password confirmation required');
+    }
+    authenticatedAt=clock();
+   }
+   const result=await db.execute(sql`with actor as (select ${c.owner}::text as id), admitted as (
+    ${admitRate(c.owner,input.expectedRevision)}
    ), inserted as (
-    insert into finance_pdf_secret_attempts(owner_id,id,purpose,expected_revision,session_hash,created_at,expires_at)
-    select owner_id,${input.attemptId},${input.purpose},revision,${c.sessionHash},${now}::timestamptz,${expires}::timestamptz from admitted
+    insert into finance_pdf_secret_attempts(owner_id,id,purpose,expected_revision,session_hash,created_at,expires_at,reauthenticated_at)
+    select owner_id,${input.attemptId},${input.purpose},revision,${c.sessionHash},${now}::timestamptz,${expires}::timestamptz,${authenticatedAt.toISOString()}::timestamptz from admitted
     where revision=${input.expectedRevision} and (${input.purpose} not in ('use','rotate') or payload_ciphertext is not null) on conflict do nothing returning id
    ) select id from inserted`);
    if(!result.rows.length){const current=await head(c.owner);if(current?.revision===input.expectedRevision&&current.rateCount>=5)throw new AppError(429,'RATE_LIMITED','Try again after five minutes');throw conflict();}
-   let authenticatedAt=await fresh(c);if(!authenticatedAt){if(!input.accountPassword||!await verify(input.accountPassword))throw new AppError(401,'INVALID_CREDENTIALS','Account password confirmation required');authenticatedAt=clock();}
-   const authorized=await db.execute(sql`with actor as (select ${c.owner}::text as id)
-    update finance_pdf_secret_attempts a set reauthenticated_at=${authenticatedAt.toISOString()}::timestamptz where a.owner_id=${c.owner} and a.id=${input.attemptId} and a.session_hash=${c.sessionHash}
-    and exists(select 1 from actor) and exists(select 1 from finance_pdf_secrets c where c.owner_id=a.owner_id and c.revision=a.expected_revision) returning a.id`);
-   if(!authorized.rows.length)throw conflict();return {attemptId:input.attemptId,revision:input.expectedRevision,expiresAt:expires,expiresInMs:Math.min(600000,Math.max(0,Date.parse(expires)-clock().getTime()))};
+   return {attemptId:input.attemptId,revision:input.expectedRevision,expiresAt:expires,expiresInMs:Math.min(600000,Math.max(0,Date.parse(expires)-clock().getTime()))};
   },
   save(c,input,secret){return write(c,input,secret,'save');},
   async reveal(c,input){if(!cipher)throw unavailable();const now=clock().toISOString();const result=await db.execute(sql`with guarded as (${guard(c,input,'use',now)}), consumed as (

@@ -860,6 +860,13 @@ jobs:
           LEARNING_URL="${{ steps.resolve_learning_url.outputs.resolved_url }}"
           FINANCE_URL="${{ steps.resolve_finance_url.outputs.resolved_url }}"
           AI_URL="${{ steps.resolve_ai_url.outputs.resolved_url }}"
+          for var_name in AUTH_URL LEARNING_URL FINANCE_URL AI_URL; do
+            eval "val=\$$var_name"
+            if [ -z "$val" ]; then
+              echo "::error::Missing resolved upstream URL for ${var_name}. Deploy all upstream services or set UPSTREAM_*_URL variables."
+              exit 1
+            fi
+          done
           ORIGINS="${ALLOWED_ORIGINS:-https://innovaplatform.web.app,https://innovaplatform.firebaseapp.com}"
           gcloud run deploy innova-api-gateway \
             --project="${GCP_PROJECT_ID}" \

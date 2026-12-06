@@ -12,11 +12,14 @@ export interface UserRecord {
   role: UserRole;
 }
 
+export const DEFAULT_PENDING_USERS_LIMIT = 100;
+export const MAX_PENDING_USERS_LIMIT = 200;
+
 export interface UserRepository {
   findById(id: string): Promise<UserRecord | undefined>;
   findByEmail(email: string): Promise<UserRecord | undefined>;
   create(email: string, passwordHash: string): Promise<UserRecord | undefined>;
-  findPending(): Promise<Array<Pick<UserRecord, "id" | "email" | "approvalStatus">>>;
+  findPending(limit?: number): Promise<Array<Pick<UserRecord, "id" | "email" | "approvalStatus">>>;
   approvePending(id: string): Promise<UserRecord | undefined>;
   rejectPending(id: string): Promise<UserRecord | undefined>;
 }
@@ -42,11 +45,15 @@ export function createUserRepository(db: Database): UserRepository {
         .returning(columns);
       return user;
     },
-    async findPending() {
+    async findPending(limit = DEFAULT_PENDING_USERS_LIMIT) {
+      const safeLimit = Number.isFinite(limit)
+        ? Math.min(Math.max(1, Math.trunc(limit)), MAX_PENDING_USERS_LIMIT)
+        : DEFAULT_PENDING_USERS_LIMIT;
       return db.select({ id: users.id, email: users.email, approvalStatus: users.approvalStatus })
         .from(users)
         .where(eq(users.approvalStatus, "pending"))
-        .orderBy(asc(users.createdAt));
+        .orderBy(asc(users.createdAt))
+        .limit(safeLimit);
     },
     async approvePending(id) {
       const [user] = await db.update(users)
