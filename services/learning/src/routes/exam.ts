@@ -3,6 +3,8 @@ import type { FastifyPluginAsync, FastifyReply, FastifyRequest } from "fastify";
 import { DEFAULT_EXAM_BANK_ID, type ExamRepository } from "../db/exam.js";
 import { AppError, invalidInput } from "@innova/auth-kit";
 
+const uuidPattern = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
 export const examRoutes: FastifyPluginAsync<{
   repository: ExamRepository;
   requireAuth: (request: FastifyRequest, reply: FastifyReply) => Promise<unknown>;
@@ -24,9 +26,14 @@ export const examRoutes: FastifyPluginAsync<{
     return record;
   });
 
-  app.post("/banks", async (request, reply) => {
+  app.post<{ Querystring: { replaceBankId?: string } }>("/banks", async (request, reply) => {
+    const rawReplace = request.query.replaceBankId;
+    if (rawReplace !== undefined && rawReplace !== DEFAULT_EXAM_BANK_ID && !uuidPattern.test(rawReplace)) {
+      throw invalidInput("Invalid replaceBankId", [{ field: "replaceBankId", reason: "invalid_format" }]);
+    }
     const parsed = ExamBankSchema.safeParse(request.body);
     if (!parsed.success) throw invalidInput("Invalid exam bank", toValidationErrorDetails(parsed.error, request.body));
-    return reply.code(201).send(await repository.create(parsed.data));
+    const replaceBankId = rawReplace && rawReplace !== DEFAULT_EXAM_BANK_ID ? rawReplace : undefined;
+    return reply.code(201).send(await repository.create(parsed.data, replaceBankId ? { replaceBankId } : undefined));
   });
 };

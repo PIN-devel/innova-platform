@@ -65,19 +65,27 @@ export function createUserLookup({
         "content-type": "application/json",
         accept: "application/json",
       };
-      if (activeIdTokenProvider) {
-        const idToken = await activeIdTokenProvider(authServiceUrl!);
-        if (idToken) {
-          headers["x-serverless-authorization"] = `Bearer ${idToken}`;
-          headers["authorization"] = `Bearer ${idToken}`;
+      let response: Response;
+      try {
+        if (activeIdTokenProvider) {
+          const idToken = await activeIdTokenProvider(authServiceUrl!);
+          if (idToken) {
+            headers["x-serverless-authorization"] = `Bearer ${idToken}`;
+            headers["authorization"] = `Bearer ${idToken}`;
+          }
         }
+        response = await fetchImpl(new URL("/api/auth/login", authServiceUrl!), {
+          method: "POST",
+          headers,
+          body: JSON.stringify({ email: user.email, password }),
+          signal: AbortSignal.timeout(AUTH_REQUEST_TIMEOUT_MS),
+        });
+      } catch (error) {
+        if (error instanceof AppError) {
+          throw error;
+        }
+        throw new AppError(503, "INTERNAL_ERROR", "Password verification unavailable");
       }
-      const response = await fetchImpl(new URL("/api/auth/login", authServiceUrl!), {
-        method: "POST",
-        headers,
-        body: JSON.stringify({ email: user.email, password }),
-        signal: AbortSignal.timeout(AUTH_REQUEST_TIMEOUT_MS),
-      });
       if (response.status === 403 && activeIdTokenProvider?.reset) {
         activeIdTokenProvider.reset(authServiceUrl!);
       }
@@ -87,7 +95,7 @@ export function createUserLookup({
       if (response.status === 400 || response.status === 401) {
         return false;
       }
-      throw new Error(`Auth service /api/auth/login failed with status ${response.status}`);
+      throw new AppError(503, "INTERNAL_ERROR", "Password verification unavailable");
     },
   };
 }

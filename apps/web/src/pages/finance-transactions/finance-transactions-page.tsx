@@ -11,6 +11,7 @@ import {Label} from '@/shared/ui/label';
 import {MotifinHeader,MotifinMonth,MotifinSheet} from '@/shared/ui/motifin/presentation';
 import {financeMoney} from '@/shared/ui/motifin/format';
 import type {TransactionActionResult} from './route';
+import {runBlobDownloadEffect} from './blob-download';
 function ManualForm({record,categories,fetcherKey}:{record?:ManualTransaction;categories:TransactionWorkspace['categories'];fetcherKey?:string}){
  const fetcher=useFetcher<TransactionActionResult>(fetcherKey?{key:fetcherKey}:undefined),[identity]=useState(()=>({id:record?.id??crypto.randomUUID(),operationId:crypto.randomUUID()}));
  return <fetcher.Form method="post" className="space-y-3 rounded-md border p-4">
@@ -36,7 +37,7 @@ function DeleteControl({id,fetcherKeyBase,onDeleted}:{id:string;fetcherKeyBase:s
 }
 function ExportForm({month}:{month:string}){
  const fetcher=useFetcher<TransactionActionResult>(),last=useRef<Blob|null>(null);
- useEffect(()=>{const result=fetcher.data;if(!result||!('blob' in result)||!result.blob||last.current===result.blob)return;last.current=result.blob;const url=URL.createObjectURL(result.blob),anchor=document.createElement('a');anchor.href=url;anchor.download=result.fileName;anchor.click();const timer=setTimeout(()=>URL.revokeObjectURL(url),1000);return()=>{clearTimeout(timer);URL.revokeObjectURL(url);};},[fetcher.data]);
+ useEffect(()=>runBlobDownloadEffect(fetcher.data,last),[fetcher.data]);
  return <fetcher.Form method="post" className="space-y-3 rounded-md border p-4"><h2>AI 분석용 XLSX 내보내기</h2><input type="hidden" name="intent" value="export"/><Label>시작 월<Input required type="month" min="1900-01" max="2199-12" name="from" defaultValue={month}/></Label><Label>종료 월<Input required type="month" min="1900-01" max="2199-12" name="to" defaultValue={month}/></Label><label className="flex items-center gap-2"><input type="checkbox" name="includeNotes" value="yes"/>개인 메모 포함 · 기본 제외</label><p className="text-sm text-muted-foreground">연속 최대 12개월. 안내·거래 상세·분할 내역·월별 요약 4개 시트입니다. 거래처와 선택한 메모는 민감할 수 있습니다. 외부 AI에 직접 첨부하며, 다운로드 사본은 거래 삭제로 회수할 수 없습니다.</p><Button type="submit" disabled={fetcher.state!=='idle'}>XLSX 다운로드</Button>{fetcher.data?.error&&<p role="alert">{fetcher.data.error}</p>}</fetcher.Form>;
 }
 export default function FinanceTransactionsPage(){

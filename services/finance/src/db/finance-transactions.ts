@@ -25,7 +25,7 @@ export function createFinanceTransactionRepository(db:ReturnType<typeof createDa
  }
  const repository:FinanceTransactionRepository={
   async read(owner){for(let attempt=0;attempt<3;attempt++){
-   const s=await snapshot(owner),classified=await classification.read(owner),fileTransactions=s.details.flatMap(d=>d.events.map(e=>({id:e.id,documentId:d.document.id,date:e.occurredOn,description:e.description,kind:e.kind,amount:e.amount,source:d.document.kind==='kb-bank-pdf'?'bank' as const:'card' as const})));
+   const s=await snapshot(owner),classified=await classification.read(owner,{includeHistory:false,prefetched:{businessList:s.list,cardDetails:s.details.filter(d=>d.document.kind==='kb-card-xlsx'),manualRecords:s.records}}),fileTransactions=s.details.flatMap(d=>d.events.map(e=>({id:e.id,documentId:d.document.id,date:e.occurredOn,description:e.description,kind:e.kind,amount:e.amount,source:d.document.kind==='kb-bank-pdf'?'bank' as const:'card' as const})));
    const duplicateCandidates=s.records.map(t=>({manualId:t.id,eventIds:fileTransactions.filter(e=>e.date===t.date&&e.amount!==null&&(e.amount.startsWith('-')?e.amount.slice(1):e.amount)===t.amount).map(e=>e.id)})).filter(c=>c.eventIds.length);
    if(await financeRevision(db,owner)!==s.revision)continue;
    return transactionWorkspaceSchema.parse({categories:classified.categories,revision:s.revision,manual:s.records,duplicateCandidates,fileTransactions});
@@ -34,7 +34,7 @@ export function createFinanceTransactionRepository(db:ReturnType<typeof createDa
    if(!m&&!event)throw new AppError(404,'NOT_FOUND','Transaction unavailable');
    const [row]=await db.select().from(schedules).where(eq(schedules.ownerId,owner));
    const state=row?scheduleStateSchema.parse(cipher.open(row.payloadCiphertext,aad('finance-schedule',owner,row.revision))):null;
-   const classified=await classification.read(owner);
+   const classified=await classification.read(owner,{includeHistory:false,prefetched:{businessList:s.list,cardDetails:s.details.filter(d=>d.document.kind==='kb-card-xlsx'),manualRecords:s.records}});
    if(await financeRevision(db,owner)!==s.revision)throw new AppError(409,'CONFLICT','Finance data changed; retry');
    return transactionImpactSchema.parse({id,source:m?'manual':detail!.document.kind==='kb-bank-pdf'?'bank':'card',revision:s.revision,month:m?.date.slice(0,7)??event?.occurredOn?.slice(0,7)??null,affectedMonths:[...new Set([...(m?[m.date.slice(0,7)]:[]),...(detail?.events.flatMap(e=>e.occurredOn?[e.occurredOn.slice(0,7)]:[])??[])])].sort(),relatedEventIds:[...new Set([...(detail?.events.filter(e=>e.id!==id&&(e.rawSequence!==null&&e.rawSequence===event?.rawSequence||e.relatedSequences.includes(event?.rawSequence??-1))).map(e=>e.id)??[]),...classified.transactions.filter(t=>t.effective?.refundOf===id).map(t=>t.event.id)])],scheduleCount:state?.overrides.filter(o=>o.evidenceId===id).length??0,rawRowRemoved:!!event?.rawSequence,warning:'앱에서 되돌릴 수 없습니다. 해당 연결·분할·보정을 정리합니다. 개인정보가 남지 않도록 전체 분류·일정 변경 이력을 재기준화하며 다른 거래의 현재 보정·일정은 보존합니다. 은행 자료는 부분 상태로 표시될 수 있습니다. 원본 파일·기존 다운로드 사본과 백업은 즉시 지워지지 않습니다.'});
   },

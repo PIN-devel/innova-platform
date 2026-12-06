@@ -13,6 +13,7 @@ export const apiErrorCodeSchema = z.enum([
   "EMAIL_ALREADY_EXISTS",
   "APPROVAL_PENDING",
   "SIGNUP_REJECTED",
+  "UPSTREAM_AUTH_ERROR",
 ]);
 
 export const validationErrorReasonSchema = z.enum([

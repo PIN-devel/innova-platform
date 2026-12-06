@@ -43,7 +43,7 @@ export default function FinanceRawPage(){
   </CardContent></Card>
   <section className="mf-side" aria-labelledby="raw-history"><h2 id="raw-history" className="type-section-title">저장한 자료</h2>
    {query.isError&&query.data&&<p role="status">이력 갱신에 실패했습니다. 확인한 자료를 유지합니다.</p>}
-   {query.isError&&!query.data?<div><p>자료 이력을 확인하지 못했습니다.</p><Button onClick={()=>void revalidator.revalidate()}>다시 조회</Button></div>:!query.data?.files.length?<p className="mt-2 text-sm text-muted-foreground">아직 저장한 자료가 없습니다.</p>:<ul className="mt-3 space-y-3">{query.data.files.map(f=><li key={f.id} className="rounded-md border p-3"><p>{f.kind==='kb-bank-pdf'?'은행 PDF':'카드 XLSX'} · {f.rowCount}개 자료 행</p><p className="text-xs text-muted-foreground">반영 시각 {new Date(f.createdAt).toLocaleString('ko-KR')}</p><ProcessRawButton rawFileId={f.id}/></li>)}</ul>}
+   {query.isError&&!query.data?<div><p>자료 이력을 확인하지 못했습니다.</p><Button onClick={()=>void revalidator.revalidate()}>다시 조회</Button></div>:!query.data?.files.length?<p className="mt-2 text-sm text-muted-foreground">아직 저장한 자료가 없습니다.</p>:<><ul className="mt-3 space-y-3">{query.data.files.map(f=><li key={f.id} className="rounded-md border p-3"><p>{f.kind==='kb-bank-pdf'?'은행 PDF':'카드 XLSX'} · {f.rowCount}개 자료 행</p><p className="text-xs text-muted-foreground">반영 시각 {new Date(f.createdAt).toLocaleString('ko-KR')}</p><ProcessRawButton rawFileId={f.id}/></li>)}</ul>{query.data.truncated&&<p role="status" className="mt-2 text-xs text-muted-foreground">최근 100건만 표시합니다. 이전 자료는 목록에서 생략되었습니다.</p>}</>}
   </section>
   <Link className="block text-primary underline" to={`/motifin/spending?month=${month}`}>소비 분류·금액 나누기</Link>
   <Link className="block text-primary underline" to={`/motifin/review?month=${month}`}>월간 리뷰</Link>

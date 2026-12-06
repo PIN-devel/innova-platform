@@ -1,7 +1,7 @@
 import { randomUUID } from "node:crypto";
 import type { CacheStore } from "@innova/auth-kit";
 import type { ExamBank, ExamBankRecord } from "@innova/contracts";
-import { eq } from "drizzle-orm";
+import { eq, sql } from "drizzle-orm";
 import type { createDatabase } from "./client.js";
 import { examBanks, examConcepts, examScenarios } from "./schema.js";
 
@@ -24,7 +24,7 @@ export function examBankCacheKey(id: string): string {
 
 export interface ExamRepository {
   find(id: string): Promise<ExamBankRecord | undefined>;
-  create(bank: ExamBank): Promise<ExamBankRecord>;
+  create(bank: ExamBank, options?: { replaceBankId?: string }): Promise<ExamBankRecord>;
 }
 
 export function createExamRepository(db: ReturnType<typeof createDatabase>): ExamRepository {
@@ -49,43 +49,63 @@ export function createExamRepository(db: ReturnType<typeof createDatabase>): Exa
         },
       };
     },
-    async create(bank) {
+    async create(bank, options) {
       const id = randomUUID();
-      await db.insert(examBanks).values({
-        id,
-        schema: bank.schema,
-        subject: bank.subject,
-        source: bank.source,
-        generatedAt: bank.generatedAt,
-        notes: bank.notes,
-      });
-      try {
-        if (bank.concepts.length) {
-          await db.insert(examConcepts).values(
-            bank.concepts.map((concept) => ({
-              bankId: id,
-              id: concept.id,
-              chapter: concept.chapter,
-              deck: concept.deck,
-              term: concept.term,
-              content: concept,
-            }))
-          );
-        }
-        if (bank.scenarios.length) {
-          await db.insert(examScenarios).values(
-            bank.scenarios.map((scenario) => ({
-              bankId: id,
-              id: scenario.id,
-              chapter: scenario.chapter,
-              content: scenario,
-            }))
-          );
-        }
-      } catch (error) {
-        await db.delete(examBanks).where(eq(examBanks.id, id));
-        throw error;
-      }
+      const replaceId = options?.replaceBankId && options.replaceBankId !== DEFAULT_EXAM_BANK_ID
+        ? options.replaceBankId
+        : null;
+      const conceptRows = bank.concepts.map((concept) => ({
+        id: concept.id,
+        chapter: concept.chapter,
+        deck: concept.deck,
+        term: concept.term,
+        content: concept,
+      }));
+      const scenarioRows = bank.scenarios.map((scenario) => ({
+        id: scenario.id,
+        chapter: scenario.chapter,
+        content: scenario,
+      }));
+
+      await db.execute(sql`
+        with deleted_old as (
+          delete from exam_banks
+          where ${replaceId}::text is not null
+            and id = ${replaceId}
+            and id <> ${DEFAULT_EXAM_BANK_ID}
+          returning id
+        ),
+        inserted_bank as (
+          insert into exam_banks (id, schema, subject, source, generated_at, notes)
+          values (${id}, ${bank.schema}, ${bank.subject}, ${bank.source}, ${bank.generatedAt}, ${bank.notes ?? null})
+          returning id
+        ),
+        inserted_concepts as (
+          insert into exam_concepts (bank_id, id, chapter, deck, term, content)
+          select inserted_bank.id, c.id, c.chapter, c.deck, c.term, c.content
+          from inserted_bank
+          cross join jsonb_to_recordset(${JSON.stringify(conceptRows)}::jsonb) as c(
+            id text,
+            chapter integer,
+            deck text,
+            term text,
+            content jsonb
+          )
+          returning id
+        ),
+        inserted_scenarios as (
+          insert into exam_scenarios (bank_id, id, chapter, content)
+          select inserted_bank.id, s.id, s.chapter, s.content
+          from inserted_bank
+          cross join jsonb_to_recordset(${JSON.stringify(scenarioRows)}::jsonb) as s(
+            id text,
+            chapter integer,
+            content jsonb
+          )
+          returning id
+        )
+        select id from inserted_bank
+      `);
       return { id, bank };
     },
   };
@@ -115,9 +135,12 @@ export function createCachedExamRepository(
       return record;
     },
 
-    async create(bank) {
-      const created = await delegate.create(bank);
+    async create(bank, options) {
+      const created = await delegate.create(bank, options);
       if (effectiveTtlMs > 0) {
+        if (options?.replaceBankId && options.replaceBankId !== DEFAULT_EXAM_BANK_ID) {
+          await cacheStore.del(examBankCacheKey(options.replaceBankId)).catch(() => undefined);
+        }
         await cacheStore.set(examBankCacheKey(created.id), created, effectiveTtlMs).catch(() => undefined);
       }
       return created;

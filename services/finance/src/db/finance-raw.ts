@@ -9,8 +9,11 @@ import { AppError } from "@innova/auth-kit";
 type StoredFile = typeof financeRawFiles.$inferSelect;
 const publicFile = (file: StoredFile): FinanceRawFile => ({ id: file.id, batchId: file.batchId, kind: file.kind as FinanceRawFile["kind"], parserVersion: "kb-raw-v1", rowCount: file.rowCount, createdAt: file.createdAt.toISOString() });
 const aad = (owner: string, file: string, row: string | number) => JSON.stringify(["finance-raw", 1, owner, file, row]);
+export const FINANCE_RAW_FILES_LIMIT = 100;
+
 export interface FinanceRawRepository {
   list(owner: string): Promise<FinanceRawFile[]>;
+  listPage?(owner: string): Promise<{ files: FinanceRawFile[]; truncated: boolean }>;
   find(owner: string, id: string): Promise<FinanceRawReadback | undefined>;
   import(owner: string, input: FinanceRawImport,context?:{sessionHash:string}): Promise<{ file: FinanceRawFile; duplicate: boolean }>;
 }
@@ -18,7 +21,14 @@ export interface FinanceRawRepository {
 export function createFinanceRawRepository(db: ReturnType<typeof createDatabase>, cipher: RawCipher): FinanceRawRepository {
   return {
     async list(owner) {
-      return (await db.select().from(financeRawFiles).where(eq(financeRawFiles.ownerId, owner)).orderBy(desc(financeRawFiles.createdAt)).limit(100)).map(publicFile);
+      return (await db.select().from(financeRawFiles).where(eq(financeRawFiles.ownerId, owner)).orderBy(desc(financeRawFiles.createdAt)).limit(FINANCE_RAW_FILES_LIMIT)).map(publicFile);
+    },
+    async listPage(owner) {
+      const rows = await db.select().from(financeRawFiles).where(eq(financeRawFiles.ownerId, owner)).orderBy(desc(financeRawFiles.createdAt)).limit(FINANCE_RAW_FILES_LIMIT + 1);
+      return {
+        files: rows.slice(0, FINANCE_RAW_FILES_LIMIT).map(publicFile),
+        truncated: rows.length > FINANCE_RAW_FILES_LIMIT,
+      };
     },
     async find(owner, id) {
       const [file] = await db.select().from(financeRawFiles).where(and(eq(financeRawFiles.ownerId, owner), eq(financeRawFiles.id, id)));

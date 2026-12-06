@@ -1,10 +1,10 @@
 import type { FastifyInstance, FastifyRequest } from 'fastify';
-import { businessDetailSchema, businessListSchema, businessProcessSchema, classificationCommandSchema, classificationViewSchema,reviewMonthSchema,financeReviewSchema,buildFinanceAnalysis,scheduleCommandSchema,scheduleViewSchema } from '@innova/contracts';
+import { businessDetailSchema, businessListSchema, businessProcessSchema, classificationCommandSchema, classificationViewSchema,reviewMonthSchema,financeReviewSchema,buildFinanceAnalysis,scheduleCommandSchema,scheduleViewSchema,toValidationErrorDetails } from '@innova/contracts';
 import type { FinanceBusinessRepository } from '../db/finance-business.js';
 import type {FinanceClassificationRepository} from '../db/finance-classification.js';
 import type {FinanceReviewRepository} from '../db/finance-review.js';
 import type {FinanceScheduleRepository} from '../db/finance-schedule.js';
-import { AppError, invalidInput } from '@innova/auth-kit';
+import { AppError, apiErrorBody, invalidInput } from '@innova/auth-kit';
 export async function financeBusinessRoutes(app:FastifyInstance,{repository,classification,review,schedule,requireAuth,allowedOrigins}:{repository:FinanceBusinessRepository;classification?:FinanceClassificationRepository;review?:FinanceReviewRepository;schedule?:FinanceScheduleRepository;requireAuth:(request:FastifyRequest)=>Promise<void>;allowedOrigins:string[]}) {
   app.addHook('onRequest',async(request,reply)=>{
     reply.header('Cache-Control','no-store').header('Vary','Cookie');
@@ -16,17 +16,17 @@ export async function financeBusinessRoutes(app:FastifyInstance,{repository,clas
   app.setErrorHandler((error,_request,reply)=>{
     const malformed=typeof error==='object'&&error!==null&&'code' in error&&String(error.code).startsWith('FST_ERR_CTP_');
     const safe=error instanceof AppError?error:malformed?invalidInput('Invalid business request'):new AppError(500,'INTERNAL_ERROR','Business operation failed');
-    return reply.code(safe.statusCode).send({error:{code:safe.code,message:safe.message}});
+    return reply.code(safe.statusCode).send(apiErrorBody(safe));
   });
   if(schedule){
-    app.get<{Querystring:{month?:string}}>('/schedule',async request=>{const month=reviewMonthSchema.safeParse(request.query.month);if(!month.success)throw invalidInput('Invalid schedule month');return scheduleViewSchema.parse(await schedule.read(request.authUser!.id,month.data));});
-    app.post<{Querystring:{month?:string}}>('/schedule',async request=>{const month=reviewMonthSchema.safeParse(request.query.month),command=scheduleCommandSchema.safeParse(request.body);if(!month.success||!command.success)throw invalidInput('Invalid schedule request');return scheduleViewSchema.parse(await schedule.change(request.authUser!.id,month.data,command.data));});
+    app.get<{Querystring:{month?:string}}>('/schedule',async request=>{const month=reviewMonthSchema.safeParse(request.query.month);if(!month.success)throw invalidInput('Invalid schedule month',toValidationErrorDetails(month.error,request.query.month));return scheduleViewSchema.parse(await schedule.read(request.authUser!.id,month.data));});
+    app.post<{Querystring:{month?:string}}>('/schedule',async request=>{const month=reviewMonthSchema.safeParse(request.query.month),command=scheduleCommandSchema.safeParse(request.body);if(!month.success||!command.success){const details=[...(month.success?[]:toValidationErrorDetails(month.error,request.query.month)),...(command.success?[]:toValidationErrorDetails(command.error,request.body))];throw invalidInput('Invalid schedule request',details);}return scheduleViewSchema.parse(await schedule.change(request.authUser!.id,month.data,command.data));});
   }
-  if(review)app.get<{Querystring:{month?:string}}>('/review',async request=>{const parsed=reviewMonthSchema.safeParse(request.query.month);if(!parsed.success)throw invalidInput('Invalid review month');return financeReviewSchema.parse(await review.read(request.authUser!.id,parsed.data));});
+  if(review)app.get<{Querystring:{month?:string}}>('/review',async request=>{const parsed=reviewMonthSchema.safeParse(request.query.month);if(!parsed.success)throw invalidInput('Invalid review month',toValidationErrorDetails(parsed.error,request.query.month));return financeReviewSchema.parse(await review.read(request.authUser!.id,parsed.data));});
   if(classification){
-    app.get<{Querystring:{month?:string}}>('/analysis',async request=>{const parsed=reviewMonthSchema.safeParse(request.query.month);if(!parsed.success)throw invalidInput('Invalid analysis month');return buildFinanceAnalysis(parsed.data,await classification.read(request.authUser!.id),new Date().toISOString());});
+    app.get<{Querystring:{month?:string}}>('/analysis',async request=>{const parsed=reviewMonthSchema.safeParse(request.query.month);if(!parsed.success)throw invalidInput('Invalid analysis month',toValidationErrorDetails(parsed.error,request.query.month));return buildFinanceAnalysis(parsed.data,await classification.read(request.authUser!.id,{includeHistory:false}),new Date().toISOString());});
     app.get('/classification',async request=>classificationViewSchema.parse(await classification.read(request.authUser!.id)));
-    app.post('/classification',async request=>{const input=classificationCommandSchema.safeParse(request.body);if(!input.success)throw invalidInput('Invalid classification request');return classificationViewSchema.parse(await classification.change(request.authUser!.id,input.data));});
+    app.post('/classification',async request=>{const input=classificationCommandSchema.safeParse(request.body);if(!input.success)throw invalidInput('Invalid classification request',toValidationErrorDetails(input.error,request.body));return classificationViewSchema.parse(await classification.change(request.authUser!.id,input.data));});
   }
   app.get('/documents',async request=>businessListSchema.parse(await repository.list(request.authUser!.id)));
   app.get<{Params:{id:string}}>('/documents/:id',async request=>{
@@ -37,7 +37,7 @@ export async function financeBusinessRoutes(app:FastifyInstance,{repository,clas
   });
   app.post('/process',async request=>{
     const input=businessProcessSchema.safeParse(request.body);
-    if(!input.success)throw invalidInput('Invalid processing request');
+    if(!input.success)throw invalidInput('Invalid processing request',toValidationErrorDetails(input.error,request.body));
     return businessDetailSchema.parse(await repository.process(request.authUser!.id,input.data.rawFileId));
   });
 }

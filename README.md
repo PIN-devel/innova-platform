@@ -42,6 +42,7 @@ Google Cloud Run 및 Firebase Hosting 기반으로 운영되며, 벤더 락인�
 | 문서 위치·원천·정량 채점 기준 | [문서 정책](./docs/documentation-policy.md) |
 | 필요한 정보만 읽고 조사·검증·전달하기 | [AI 작업 흐름](./docs/ai-workflow.md) |
 | 브랜치·PR·릴리스 | [Git 운영](./docs/git-workflow.md) |
+| Node.js 런타임 버전 업데이트 표준 절차 | [Node.js 버전 업데이트 기준](./docs/node-version-upgrade.md) |
 | Label·Milestone·Issue 역할, 개선 Inbox, 상태 자동화 | [Linear 운영](./docs/linear-workflow.md) |
 | DB 스키마 변경·신규 테이블 메타·복구 준비 | [DB 스키마 변경과 복구 지침](./docs/database-migrations.md) |
 | 백업·복원, RPO/RTO, 도메인별 격리 복구 기준 | [백업·복원 및 도메인별 복구 기준](./docs/backup-and-recovery.md) |
@@ -80,10 +81,10 @@ pnpm docker:up
 ### 3) 개별 마이크로서비스 단독 개발
 독립 서비스 단위로 개발 서버를 기동합니다:
 ```sh
-pnpm dev:auth      # 포트 8080 (또는 PORT 설정값)
-pnpm dev:learning  # 포트 8080
-pnpm dev:finance   # 포트 8080
-pnpm dev:ai        # 포트 8080
+pnpm dev:auth      # 기본 8080 (.env.example 권장 로컬 포트: 8081)
+pnpm dev:learning  # 기본 8080 (.env.example 권장 로컬 포트: 8082)
+pnpm dev:finance   # 기본 8080 (.env.example 권장 로컬 포트: 8083)
+pnpm dev:ai        # 기본 8080 (.env.example 권장 로컬 포트: 8084)
 ```
 
 ---

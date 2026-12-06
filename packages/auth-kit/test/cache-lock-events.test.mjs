@@ -15,11 +15,13 @@ import {
   createInMemoryDeadLetterSink,
   createInMemoryDistributedLock,
   createRemoteUserLookup,
+  createRuntimeEventPublisher,
   createUpstashRestCacheStore,
   createUpstashRestDistributedLock,
   pubSubPushRoutes,
   resolveRuntimeIdTokenProvider,
   runReadinessCheck,
+  verifyInternalEventToken,
 } from "../dist/index.js";
 
 function sampleEvent(overrides = {}) {
@@ -305,6 +307,58 @@ describe("EventPublisher, Fan-out Push, Idempotency & DLQ", () => {
     assert.equal(unauthorized.statusCode, 401);
 
     await Promise.all([learningApp.close(), financeApp.close(), aiApp.close()]);
+  });
+
+  it("fails closed on empty internal event token when required, warns on noop publisher fallback, and nacks exhausted retries when deadLetterSink is missing", async () => {
+    assert.throws(
+      () => verifyInternalEventToken(undefined, undefined, { requireToken: true }),
+      (err) => err instanceof AppError && err.statusCode === 503 && err.code === "INTERNAL_ERROR",
+    );
+    assert.doesNotThrow(() => verifyInternalEventToken(undefined, undefined, { requireToken: false }));
+
+    const warnings = [];
+    const mockLogger = {
+      warn(obj, msg) {
+        warnings.push({ obj, msg });
+      },
+    };
+    const noopPub = createRuntimeEventPublisher({
+      projectId: "only-project",
+      topicId: "",
+      subscriberUrlsRaw: "",
+      logger: mockLogger,
+    });
+    const res = await noopPub.publish(sampleEvent());
+    assert.ok(res.messageId);
+    assert.equal(warnings.length, 2);
+    assert.equal(warnings[0].obj.event, "events.publisher.partial_pubsub_config");
+    assert.equal(warnings[1].obj.event, "events.publisher.noop_fallback");
+
+    const noDlqApp = await createConsumerApp({
+      consumerName: "finance-no-dlq",
+      internalToken: "tok-1",
+      deadLetterSink: undefined,
+      onEvent: async () => {
+        throw new Error("always fail");
+      },
+    });
+    const failEvent = sampleEvent();
+    const exhaustedRes = await noDlqApp.inject({
+      method: "POST",
+      url: "/internal/events/user-status",
+      headers: { "x-internal-event-token": "tok-1" },
+      payload: {
+        message: {
+          data: Buffer.from(JSON.stringify(failEvent), "utf8").toString("base64"),
+          messageId: randomUUID(),
+          publishTime: new Date().toISOString(),
+        },
+        subscription: "projects/test/subscriptions/sub",
+        deliveryAttempt: 5,
+      },
+    });
+    assert.equal(exhaustedRes.statusCode, 503);
+    await noDlqApp.close();
   });
 });
 

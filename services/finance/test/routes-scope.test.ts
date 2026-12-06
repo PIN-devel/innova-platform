@@ -156,3 +156,18 @@ test("createUserLookup attaches cached GCP OIDC ID token to both /api/auth/me an
     assert.equal(apiCall.headers["authorization"], `Bearer ${oidcJwt}`);
   }
 });
+
+test("finance app maps FST_ERR_CTP_BODY_TOO_LARGE to 400 INVALID_INPUT", async (t) => {
+  const app = buildApp({ logger: false, readinessCheck: async () => {}, userLookup, jwtSecret });
+  t.after(() => app.close());
+  await app.ready();
+
+  const res = await app.inject({
+    method: "POST",
+    url: "/internal/events/user-status",
+    headers: { "content-type": "application/json" },
+    payload: JSON.stringify({ pad: "x".repeat(1_060_000) }),
+  });
+  assert.equal(res.statusCode, 400);
+  assert.equal(res.json().error.code, "INVALID_INPUT");
+});
