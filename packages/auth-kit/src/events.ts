@@ -334,6 +334,16 @@ export function createRuntimeEventPublisher({
   if (projectId && topicId) {
     return createGcpPubSubPublisher({ projectId, topicId, fetchImpl });
   }
+  if ((projectId && !topicId) || (!projectId && topicId)) {
+    logger?.warn(
+      {
+        event: "events.publisher.partial_pubsub_config",
+        hasProjectId: Boolean(projectId),
+        hasTopicId: Boolean(topicId),
+      },
+      "Incomplete Pub/Sub configuration; falling back from Cloud Pub/Sub publisher",
+    );
+  }
 
   const urls = (subscriberUrlsRaw ?? "")
     .split(",")
@@ -355,14 +365,30 @@ export function createRuntimeEventPublisher({
     });
   }
 
+  logger?.warn(
+    {
+      event: "events.publisher.noop_fallback",
+      hasProjectId: Boolean(projectId),
+      hasTopicId: Boolean(topicId),
+    },
+    "No Pub/Sub topic or HTTP fan-out subscribers configured; using noop event publisher",
+  );
+
   return createNoopEventPublisher();
 }
 
 export function verifyInternalEventToken(
   provided: string | string[] | undefined,
   expected: string | undefined,
+  options?: { requireToken?: boolean },
 ): void {
-  if (!expected) return;
+  const requireToken = options?.requireToken ?? process.env.NODE_ENV === "production";
+  if (!expected) {
+    if (requireToken) {
+      throw new AppError(503, "INTERNAL_ERROR", "Internal event token is not configured");
+    }
+    return;
+  }
   const candidate = Array.isArray(provided) ? provided[0] : provided;
   if (!candidate) {
     throw new AppError(401, "UNAUTHORIZED", "Missing internal event token");
@@ -378,6 +404,7 @@ export interface PubSubPushRouteOptions {
   consumerName: string;
   cacheStore: CacheStore;
   internalToken?: string;
+  requireInternalToken?: boolean;
   maxDeliveryAttempts?: number;
   idempotencyTtlMs?: number;
   deadLetterSink?: DeadLetterSink;
@@ -406,6 +433,7 @@ export const pubSubPushRoutes: FastifyPluginAsync<PubSubPushRouteOptions> = asyn
     consumerName,
     cacheStore,
     internalToken,
+    requireInternalToken,
     maxDeliveryAttempts = DEFAULT_MAX_DELIVERY_ATTEMPTS,
     idempotencyTtlMs = DEFAULT_IDEMPOTENCY_TTL_MS,
     deadLetterSink,
@@ -413,7 +441,9 @@ export const pubSubPushRoutes: FastifyPluginAsync<PubSubPushRouteOptions> = asyn
   },
 ) => {
   app.addHook("onRequest", async (request) => {
-    verifyInternalEventToken(request.headers[INTERNAL_EVENT_TOKEN_HEADER], internalToken);
+    verifyInternalEventToken(request.headers[INTERNAL_EVENT_TOKEN_HEADER], internalToken, {
+      requireToken: requireInternalToken,
+    });
   });
 
   app.post("/user-status", async (request, reply) => {
@@ -466,7 +496,25 @@ export const pubSubPushRoutes: FastifyPluginAsync<PubSubPushRouteOptions> = asyn
       const reason = error instanceof Error ? error.message : "Event handler failed";
 
       if (attempts >= maxDeliveryAttempts) {
-        await deadLetterSink?.record({
+        if (!deadLetterSink) {
+          request.log.error(
+            {
+              event: "events.consumer.dead_letter_sink_missing",
+              consumerName,
+              eventId: event.eventId,
+              attempts,
+              reason,
+            },
+            "Event exceeded max delivery attempts without deadLetterSink; returning 503 for broker DLQ routing",
+          );
+          return reply.code(503).send({
+            error: {
+              code: "INTERNAL_ERROR",
+              message: "Temporary event processing failure",
+            },
+          });
+        }
+        await deadLetterSink.record({
           eventId: event.eventId,
           messageId: envelope.message.messageId,
           subscription: envelope.subscription,
@@ -541,6 +589,7 @@ export const pubSubPushRoutes: FastifyPluginAsync<PubSubPushRouteOptions> = asyn
         eventId,
         messageId: envelope.message.messageId,
         subscription: envelope.subscription,
+        deadLetterSinkConfigured: Boolean(deadLetterSink),
       },
       "Received message on DLQ push endpoint",
     );

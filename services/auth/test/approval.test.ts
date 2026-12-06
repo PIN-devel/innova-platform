@@ -9,7 +9,13 @@ import {
   type PubSubPushEnvelope,
 } from "@innova/auth-kit";
 import { buildApp } from "../src/app.js";
-import type { UserRecord, UserRepository } from "../src/db/users.js";
+import {
+  DEFAULT_PENDING_USERS_LIMIT,
+  MAX_PENDING_USERS_LIMIT,
+  createUserRepository,
+  type UserRecord,
+  type UserRepository,
+} from "../src/db/users.js";
 
 const jwtSecret = "test-only-jwt-secret-with-at-least-32-characters";
 const pendingId = "f5f8301d-996b-461b-95c9-9a72162023d6";
@@ -290,4 +296,45 @@ test("admin approval and rejection fan out status-changed events 1:N, tolerate p
   assert.equal(deadLetters?.length, 1);
   assert.equal(deadLetters?.[0]?.subscription, "sub-finance");
   assert.equal(deadLetters?.[0]?.attempts, 3);
+});
+
+test("createUserRepository.findPending enforces default and clamped limit bounds", async () => {
+  const capturedLimits: number[] = [];
+  const fakeDb = {
+    select() {
+      return {
+        from() {
+          return {
+            where() {
+              return {
+                orderBy() {
+                  return {
+                    async limit(value: number) {
+                      capturedLimits.push(value);
+                      return [];
+                    },
+                  };
+                },
+              };
+            },
+          };
+        },
+      };
+    },
+  };
+
+  const repo = createUserRepository(fakeDb as unknown as Parameters<typeof createUserRepository>[0]);
+  await repo.findPending();
+  await repo.findPending(25);
+  await repo.findPending(0);
+  await repo.findPending(MAX_PENDING_USERS_LIMIT + 50);
+  await repo.findPending(Number.NaN);
+
+  assert.deepEqual(capturedLimits, [
+    DEFAULT_PENDING_USERS_LIMIT,
+    25,
+    1,
+    MAX_PENDING_USERS_LIMIT,
+    DEFAULT_PENDING_USERS_LIMIT,
+  ]);
 });
