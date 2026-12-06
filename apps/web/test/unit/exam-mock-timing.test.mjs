@@ -27,4 +27,6 @@ test("mock timing accumulates per-exercise elapsed ms across previous, next, dot
     "ex-2": 2_000,
     "ex-3": 1_200,
   });
+  // Unvisited exercises remain absent so finish() records 0 ms rather than the last visited item's duration
+  assert.equal(finalElapsed["ex-4"] ?? 0, 0);
 });

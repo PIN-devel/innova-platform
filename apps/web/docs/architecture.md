@@ -61,7 +61,7 @@ PIN-57/58은 기존 가져오기 뒤 서버 비즈니스 반영과 독립 readba
 | motifin 조회 (`raw`, `business`, `review`, `classification`, `analysis`, `schedule`, `transactions`) | staleTime 1.5초, GC 1분 | approved 접근 확인 뒤 Loader; command readback 직후 중복 GET 생략 |
 | motifin pdf-password status | staleTime 0, GC 1분 | approved 접근 확인 뒤 Loader; 5분 재인증 상태 실시간 확인 |
 
-보호 key는 `examBankKeys.detail(id, epoch)`, `adminUserKeys.pending(epoch)`이다. `meta.sessionVersion`으로 QueryCache의 이전 세션 오류도 격리한다. UI는 `useSessionScope()`의 현재 epoch와 같은 options로 구독한다.
+보호 key는 `isProtectedQueryKey`에 등록된 11개 도메인 prefix(`examBankKeys.all`, `curriculumKeys.all`, `adminUserKeys.all`, `financeRawKeys.all`, `businessKeys.all`, `classificationKeys.all`, `reviewKeys.all`, `analysisKeys.all`, `scheduleKeys.all`, `transactionKeys.all`, `pdfPasswordKeys.all`)이다. `meta.sessionVersion`으로 QueryCache의 이전 세션 오류도 격리한다. UI는 `useSessionScope()`의 현재 epoch와 같은 options로 구독한다.
 
 UI 구독은 enabled false로 **조회 시작을 Router에 맡긴다**. 최초 조회·진입·재시도·focus/online을 포함해 Router만 재검증을 시작하므로 mount refetch나 Query 자동 focus refetch와 중복되지 않는다. root Shell의 focus/online listener는 보이는 문서에서 router.revalidate를 요청한다. 실패한 auth도 public 폼을 허용한다.
 

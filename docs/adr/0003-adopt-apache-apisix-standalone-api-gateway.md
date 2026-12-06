@@ -1,6 +1,6 @@
 # ADR-0003: Apache APISIX (Stand-alone) API Gateway 채택
 
-- 상태: 승인됨(Accepted)
+- 상태: 부분 대체됨(Partially Superseded — 레거시 `exam_drill_auth` 쿠키명은 `innova_auth`로 전환 완료; `apps/api-gateway/AGENTS.md` 및 `scripts/validate-config.sh` 기준)
 - 결정일: 2026-11-08
 - 적용 범위: 인프라 / API Gateway (`apps/api-gateway`)
 - 관련 이슈: Linear [PIN-71](https://linear.app/pin-dev/issue/PIN-71), [PIN-74](https://linear.app/pin-dev/issue/PIN-74), [PIN-88](https://linear.app/pin-dev/issue/PIN-88)
