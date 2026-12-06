@@ -8,7 +8,10 @@ export async function getExamBank(id: string, signal?: AbortSignal): Promise<Exa
   return ExamBankRecordSchema.parse(data);
 }
 
-export async function createExamBank(bank: ExamBank): Promise<ExamBankRecord> {
-  const data = await apiClient.post("/exam/banks", bank, examRequestInit);
+export async function createExamBank(bank: ExamBank, options?: { replaceBankId?: string }): Promise<ExamBankRecord> {
+  const path = options?.replaceBankId
+    ? `/exam/banks?replaceBankId=${encodeURIComponent(options.replaceBankId)}`
+    : "/exam/banks";
+  const data = await apiClient.post(path, bank, examRequestInit);
   return ExamBankRecordSchema.parse(data);
 }

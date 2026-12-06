@@ -65,3 +65,30 @@ test("non-auth domain routes are NOT mounted in auth service and return 404 NOT_
     assert.equal(res.json().error.code, "NOT_FOUND");
   }
 });
+
+test("auth app maps FST_ERR_CTP_BODY_TOO_LARGE to 400 INVALID_INPUT", async (t) => {
+  const app = buildApp({
+    logger: false,
+    readinessCheck: async () => {},
+    userRepository: {
+      findById: async () => undefined,
+      findByEmail: async () => undefined,
+      create: async () => undefined,
+      findPending: async () => [],
+      approvePending: async () => undefined,
+      rejectPending: async () => undefined,
+    },
+    jwtSecret,
+  });
+  t.after(() => app.close());
+  await app.ready();
+
+  const res = await app.inject({
+    method: "POST",
+    url: "/api/auth/login",
+    headers: { "content-type": "application/json" },
+    payload: JSON.stringify({ pad: "x".repeat(1_060_000) }),
+  });
+  assert.equal(res.statusCode, 400);
+  assert.equal(res.json().error.code, "INVALID_INPUT");
+});

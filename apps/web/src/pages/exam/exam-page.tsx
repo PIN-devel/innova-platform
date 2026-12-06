@@ -19,6 +19,12 @@ import { chapterMastery, useProgress } from "@/entities/progress";
 import { addDaysKst, todayKst } from "@/shared/lib/file";
 import { shuffle } from "@/shared/lib/shuffle";
 import { ExamLoading } from "./exam-loading";
+import {
+  createMockTimingState,
+  recordCurrentItemElapsed,
+  switchMockExercise,
+  type MockTimingState,
+} from "./mock-timing";
 import "./exam.css";
 import "./curriculum.css";
 import CurriculumPage from "./curriculum-page";
@@ -166,25 +172,32 @@ function ExamPlayer({ session, onFinish, onExit }: { session: LessonSession; onF
   const [remain, setRemain] = useState(session.timeLimitSec ?? 0);
   const started = useRef(new Date(session.startedAt).getTime());
   const itemStarted = useRef(new Date(session.startedAt).getTime());
+  const timing = useRef<MockTimingState>(createMockTimingState(session.exercises[0]!.id, new Date(session.startedAt).getTime()));
   const finished = useRef(false);
   const mock = session.kind.startsWith("mock");
   const exercise = session.exercises[index]!;
   const given = drafts[exercise.id] ?? null;
   const pairChoices = useMemo(() => exercise.type === "pair" ? shuffle(exercise.pairs) : [], [exercise]);
 
-  const answer = useCallback((ex: Exercise, value: Given, forceWrong = false): SessionAnswer => {
+  const answer = useCallback((ex: Exercise, value: Given, forceWrong = false, overrideMs?: number): SessionAnswer => {
     const result = gradeExercise({ exercise: ex, given: value ?? "" });
     const correct = !forceWrong && result.correct;
     return { exerciseId: ex.id, noteId: ex.noteId, type: ex.type, chapter: ex.chapter, tags: ex.tags,
       prompt: ex.type === "pair" ? "짝을 연결하세요" : ex.type === "cloze" ? ex.template : ex.type === "short" ? ex.prompt : ex.type === "ox" ? ex.statement : ex.stem,
       correct, noteResults: getNoteResults(ex, value, correct), given: givenToString(value ?? "", ex),
-      expected: expectedLabel(ex), ms: Date.now() - itemStarted.current, hintUsed: hints.includes(ex.id), at: new Date().toISOString() };
+      expected: expectedLabel(ex), ms: overrideMs ?? Math.max(0, Date.now() - itemStarted.current), hintUsed: hints.includes(ex.id), at: new Date().toISOString() };
   }, [hints]);
   const finish = useCallback(() => {
     if (finished.current) return;
     finished.current = true;
-    onFinish(session.exercises.map((ex) => saved[ex.id] ?? answer(ex, drafts[ex.id] ?? null)));
-  }, [answer, drafts, onFinish, saved, session.exercises]);
+    const mockElapsed = mock ? recordCurrentItemElapsed(timing.current) : undefined;
+    onFinish(session.exercises.map((ex) => saved[ex.id] ?? answer(ex, drafts[ex.id] ?? null, false, mockElapsed?.[ex.id])));
+  }, [answer, drafts, mock, onFinish, saved, session.exercises]);
+  const moveMockTo = useCallback((nextPosition: number) => {
+    timing.current = switchMockExercise(timing.current, session.exercises[nextPosition]!.id);
+    itemStarted.current = timing.current.itemStartedAt;
+    setIndex(nextPosition);
+  }, [session.exercises]);
   useEffect(() => {
     if (!session.timeLimitSec) return;
     const timer = window.setInterval(() => setRemain(Math.max(0, session.timeLimitSec! - Math.floor((Date.now() - started.current) / 1000))), 500);
@@ -213,13 +226,13 @@ function ExamPlayer({ session, onFinish, onExit }: { session: LessonSession; onF
     return value !== undefined && value !== null && String(value).trim() !== "";
   };
   return <section className="exam-stack exam-player"><div className="exam-player-head"><div><button className="exam-link" onClick={onExit}>← 나가기</button><p>{session.title} · {index + 1}/{session.exercises.length}</p></div>{mock && <strong>{String(Math.floor(remain / 60)).padStart(2, "0")}:{String(remain % 60).padStart(2, "0")}</strong>}</div>
-    {mock && <div className="exam-dots">{session.exercises.map((ex, position) => { const answered = isDraftAnswered(ex); return <button key={ex.id} aria-label={`${position + 1}번 문항${answered ? ", 답변 완료" : ", 미응답"}`} aria-current={position === index ? "step" : undefined} className={answered ? "answered" : ""} onClick={() => { setIndex(position); itemStarted.current = Date.now(); }}>{position + 1}{answered && <span aria-hidden="true">✓</span>}</button>; })}</div>}
+    {mock && <div className="exam-dots">{session.exercises.map((ex, position) => { const answered = isDraftAnswered(ex); return <button key={ex.id} aria-label={`${position + 1}번 문항${answered ? ", 답변 완료" : ", 미응답"}`} aria-current={position === index ? "step" : undefined} className={answered ? "answered" : ""} onClick={() => moveMockTo(position)}>{position + 1}{answered && <span aria-hidden="true">✓</span>}</button>; })}</div>}
     <div className="exam-question"><p className="exam-eyebrow">{exercise.type === "scenario_mcq" ? "사례" : exercise.type === "pair" ? "짝맞추기" : exercise.type === "cloze" ? "빈칸" : exercise.type === "short" ? "짧은 답" : exercise.type === "ox" ? "참 · 거짓" : "객관식"}</p><h1>{exercise.type === "pair" ? "용어와 설명을 연결하세요" : exercise.type === "cloze" ? exercise.template.replace(/\{\{[^}]+\}\}/g, "______") : exercise.type === "short" ? exercise.prompt : exercise.type === "ox" ? exercise.statement : exercise.stem}</h1></div>
     {(exercise.type === "mcq" || exercise.type === "scenario_mcq") && <div className="exam-choices">{exercise.choices.map((choice, choiceIndex) => <button key={choiceIndex} aria-pressed={given === choiceIndex} disabled={locked} onClick={() => update(choiceIndex)}><span>{choiceIndex + 1}</span>{choice}</button>)}</div>}
     {exercise.type === "ox" && <div className="exam-actions"><button aria-pressed={given === true} disabled={locked} onClick={() => update(true)}>참</button><button aria-pressed={given === false} disabled={locked} onClick={() => update(false)}>거짓</button></div>}
     {(exercise.type === "short" || exercise.type === "cloze") && <><input aria-label="답 입력" className="exam-input" disabled={locked} value={typeof given === "string" ? given : ""} onChange={(event) => update(event.target.value)} onKeyDown={(event) => { if (event.key === "Enter" && !event.nativeEvent.isComposing && !mock && (!feedback || feedback.nearMiss)) check(); }} placeholder={exercise.type === "cloze" && exercise.answers.length > 1 ? "답을 | 로 구분하세요" : "답 입력"}/><div className="exam-actions">{exercise.type === "cloze" && <button disabled={locked} onClick={() => setHints((old) => (old.includes(exercise.id) ? old : [...old, exercise.id]))}>힌트 보기</button>}{exercise.type === "short" && !mock && <button disabled={locked} onClick={() => check(true)}>모르겠어요</button>}</div>{exercise.type === "cloze" && hints.includes(exercise.id) && <p>첫 글자: {exercise.answers.map((values) => values[0]?.slice(0, 1)).join(" · ")}</p>}</>}
     {exercise.type === "pair" && <div className="exam-pairs">{exercise.pairs.map((pair) => { const links = Array.isArray(given) ? given : []; return <label key={pair.noteId}><span>{pair.term}</span><select disabled={locked} value={links.find((link) => link.leftId === pair.noteId)?.rightId ?? ""} onChange={(event) => { const rest = links.filter((link) => link.leftId !== pair.noteId); update(event.target.value ? [...rest, { leftId: pair.noteId, rightId: event.target.value }] : rest); }}><option value="">설명 선택</option>{pairChoices.map((candidate) => <option key={candidate.noteId} value={candidate.noteId}>{candidate.definition}</option>)}</select></label>; })}</div>}
     {feedback && !mock && <div className={feedback.correct ? "exam-feedback correct" : "exam-feedback"}><strong>{feedback.nearMiss ? "거의 맞았습니다. 다시 시도해 보세요." : feedback.correct ? "정답" : "오답"}</strong><p>{feedback.message}</p>{!feedback.nearMiss && <p>정답: {feedback.expected}</p>}{"extra" in feedback && feedback.extra && <p>{feedback.extra}</p>}</div>}
-    <div className="exam-actions exam-player-actions">{mock ? <><button disabled={index === 0} onClick={() => setIndex(index - 1)}>이전</button>{index + 1 < session.exercises.length ? <button className="exam-primary" onClick={() => setIndex(index + 1)}>다음</button> : <button className="exam-primary" onClick={finish}>채점</button>}</> : feedback && !feedback.nearMiss ? <button className="exam-primary" onClick={next}>{index + 1 === session.exercises.length ? "결과 보기" : "다음"}</button> : <button className="exam-primary" disabled={!hasAnswer} onClick={() => check()}>확인</button>}</div>
+    <div className="exam-actions exam-player-actions">{mock ? <><button disabled={index === 0} onClick={() => moveMockTo(index - 1)}>이전</button>{index + 1 < session.exercises.length ? <button className="exam-primary" onClick={() => moveMockTo(index + 1)}>다음</button> : <button className="exam-primary" onClick={finish}>채점</button>}</> : feedback && !feedback.nearMiss ? <button className="exam-primary" onClick={next}>{index + 1 === session.exercises.length ? "결과 보기" : "다음"}</button> : <button className="exam-primary" disabled={!hasAnswer} onClick={() => check()}>확인</button>}</div>
   </section>;
 }

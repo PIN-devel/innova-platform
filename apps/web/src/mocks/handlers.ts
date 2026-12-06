@@ -236,6 +236,10 @@ export const handlers = [
       return apiError(400, "INVALID_INPUT", "Invalid exam bank", toValidationErrorDetails(parsed.error, payload));
     }
 
+    const replaceBankId = new URL(request.url).searchParams.get("replaceBankId");
+    if (replaceBankId && replaceBankId !== "aws-sap") {
+      banks.delete(replaceBankId);
+    }
     const record = ExamBankRecordSchema.parse({ id: crypto.randomUUID(), bank: parsed.data });
     banks.set(record.id, record);
     return HttpResponse.json(record, { status: 201, headers });

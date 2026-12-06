@@ -30,6 +30,7 @@ const fastifyBadRequestCodes = new Set([
   "FST_ERR_CTP_INVALID_JSON",
   "FST_ERR_CTP_INVALID_JSON_BODY",
   "FST_ERR_CTP_EMPTY_JSON_BODY",
+  "FST_ERR_CTP_BODY_TOO_LARGE",
 ]);
 
 /**
