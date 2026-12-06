@@ -22,6 +22,8 @@ export function mergeExamBanks(current: ExamBank, incoming: ExamBank): ExamBank 
 }
 
 const imports = new WeakSet<QueryClient>();
+const uuidPattern = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
 export async function importExamBank(client: QueryClient, input: {
   source: { text(): Promise<string> };
   mode: "merge" | "replace";
@@ -38,7 +40,10 @@ export async function importExamBank(client: QueryClient, input: {
     const current = client.getQueryData<{ bank: ExamBank }>(examBankKeys.detail(input.currentBankId, input.epoch))?.bank;
     if (input.mode === "merge" && !current) throw new ExamBankImportError("missing-current");
     const bank = input.mode === "replace" ? incoming : mergeExamBanks(current!, incoming);
-    const saved = await createCachedExamBank(client, bank);
+    const replaceBankId = input.mode === "replace" && input.currentBankId !== "aws-sap" && uuidPattern.test(input.currentBankId)
+      ? input.currentBankId
+      : undefined;
+    const saved = await createCachedExamBank(client, bank, replaceBankId ? { replaceBankId } : undefined);
     assertSessionVersion(client, input.epoch);
     return saved;
   } catch (error) {
@@ -50,11 +55,14 @@ export async function importExamBank(client: QueryClient, input: {
   }
 }
 
-export async function createCachedExamBank(queryClient: QueryClient, bank: ExamBank) {
+export async function createCachedExamBank(queryClient: QueryClient, bank: ExamBank, options?: { replaceBankId?: string }) {
   const version = getSessionVersion(queryClient);
   try {
-    const saved = await createExamBank(bank);
+    const saved = await createExamBank(bank, options);
     assertSessionVersion(queryClient, version);
+    if (options?.replaceBankId && options.replaceBankId !== "aws-sap") {
+      queryClient.removeQueries({ queryKey: examBankKeys.detail(options.replaceBankId, version), exact: true });
+    }
     queryClient.setQueryData(examBankKeys.detail(saved.id, version), saved);
     return saved;
   } catch (error) {
