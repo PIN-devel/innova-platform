@@ -46,3 +46,36 @@ test('transaction command preserves the active QueryObserver subscription on man
  await runTransactionCommand(client,owner,0,{type:'delete',value:{id:manualId,operationId:crypto.randomUUID(),expectedRevision:1,confirmed:true}},new AbortController().signal);
  assert.equal(observer.getCurrentResult().data.manual.length,0);
 });
+
+test('ExportForm download effect resets last ref on empty data and schedules delayed revoke without immediate cleanup',async t=>{
+ const vite=await createServer({server:{middlewareMode:true,hmr:false,ws:false},appType:'custom'});t.after(()=>vite.close());
+ const {runBlobDownloadEffect}=await vite.ssrLoadModule('/src/pages/finance-transactions/blob-download.ts');
+ const revoked=[],clicked=[];
+ const origCreateUrl=URL.createObjectURL,origRevokeUrl=URL.revokeObjectURL,origDoc=globalThis.document,origSetTimeout=globalThis.setTimeout;
+ t.after(()=>{URL.createObjectURL=origCreateUrl;URL.revokeObjectURL=origRevokeUrl;globalThis.document=origDoc;globalThis.setTimeout=origSetTimeout;});
+ URL.createObjectURL=()=>'blob:synthetic-xlsx';
+ URL.revokeObjectURL=u=>{revoked.push(u);};
+ globalThis.document={createElement:()=>({href:'',download:'',click(){clicked.push({href:this.href,download:this.download});}})};
+ const timers=[];
+ globalThis.setTimeout=(fn,ms)=>{timers.push({fn,ms});return timers.length;};
+
+ const last={current:null};
+ const blob=new Blob(['xlsx'],{type:'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'});
+ const cleanup=runBlobDownloadEffect({blob,fileName:'motifin-2026-01.xlsx'},last);
+ assert.equal(cleanup,undefined);
+ assert.equal(last.current,blob);
+ assert.deepEqual(clicked,[{href:'blob:synthetic-xlsx',download:'motifin-2026-01.xlsx'}]);
+ assert.deepEqual(revoked,[]);
+ assert.equal(timers.length,1);
+ assert.equal(timers[0].ms,1000);
+
+ // Duplicate blob run is skipped
+ runBlobDownloadEffect({blob,fileName:'motifin-2026-01.xlsx'},last);
+ assert.equal(clicked.length,1);
+
+ // Non-blob data resets last.current so a subsequent identical blob can download again
+ runBlobDownloadEffect({error:'failed'},last);
+ assert.equal(last.current,null);
+ timers[0].fn();
+ assert.deepEqual(revoked,['blob:synthetic-xlsx']);
+});

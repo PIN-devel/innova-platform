@@ -11,6 +11,7 @@ import {Label} from '@/shared/ui/label';
 import {MotifinHeader,MotifinMonth,MotifinSheet} from '@/shared/ui/motifin/presentation';
 import {financeMoney} from '@/shared/ui/motifin/format';
 import type {TransactionActionResult} from './route';
+import {runBlobDownloadEffect} from './blob-download';
 function ManualForm({record,categories,fetcherKey}:{record?:ManualTransaction;categories:TransactionWorkspace['categories'];fetcherKey?:string}){
  const fetcher=useFetcher<TransactionActionResult>(fetcherKey?{key:fetcherKey}:undefined),[identity]=useState(()=>({id:record?.id??crypto.randomUUID(),operationId:crypto.randomUUID()}));
  return <fetcher.Form method="post" className="space-y-3 rounded-md border p-4">
@@ -34,9 +35,9 @@ function DeleteControl({id,fetcherKeyBase,onDeleted}:{id:string;fetcherKeyBase:s
  {preview.data?.error&&<p role="alert">{preview.data.error}</p>}{impact&&<remove.Form method="post" className="space-y-3 rounded border p-3"><input type="hidden" name="intent" value="delete"/><input type="hidden" name="id" value={id}/><input type="hidden" name="revision" value={impact.revision}/><input type="hidden" name="operationId" value={operationId}/><h3>삭제 전 확인</h3><p>영향 월: {impact.affectedMonths.join(', ')||impact.month||'미확인'} · 연관 거래 {impact.relatedEventIds.length}건 · 연결 일정 {impact.scheduleCount}건</p><p>{impact.warning}</p><p>원천 행: {impact.rawRowRemoved?'삭제 및 연결 정리':'수기 또는 이미 원천 연결이 정리된 기록'}</p><label className="flex items-center gap-2"><input required type="checkbox" name="confirm" value="yes"/>영구 삭제하며 앱에서 복원할 수 없음을 확인했습니다.</label><Button type="submit" variant="destructive" disabled={remove.state!=='idle'}>이 거래 영구 삭제</Button></remove.Form>}
  {remove.data?.error&&<p role="alert">{remove.data.error}</p>}{remove.data&&'saved' in remove.data&&<p role="status">삭제되었습니다.{remove.data.verified?' 독립 조회 확인 완료.':' 삭제 결과 재조회가 필요합니다.'}</p>}</section>;
 }
-function ExportForm({month}:{month:string}){
+ function ExportForm({month}:{month:string}){
  const fetcher=useFetcher<TransactionActionResult>(),last=useRef<Blob|null>(null);
- useEffect(()=>{const result=fetcher.data;if(!result||!('blob' in result)||!result.blob||last.current===result.blob)return;last.current=result.blob;const url=URL.createObjectURL(result.blob),anchor=document.createElement('a');anchor.href=url;anchor.download=result.fileName;anchor.click();const timer=setTimeout(()=>URL.revokeObjectURL(url),1000);return()=>{clearTimeout(timer);URL.revokeObjectURL(url);};},[fetcher.data]);
+ useEffect(()=>runBlobDownloadEffect(fetcher.data,last),[fetcher.data]);
  return <fetcher.Form method="post" className="space-y-3 rounded-md border p-4"><h2>AI 분석용 XLSX 내보내기</h2><input type="hidden" name="intent" value="export"/><Label>시작 월<Input required type="month" min="1900-01" max="2199-12" name="from" defaultValue={month}/></Label><Label>종료 월<Input required type="month" min="1900-01" max="2199-12" name="to" defaultValue={month}/></Label><label className="flex items-center gap-2"><input type="checkbox" name="includeNotes" value="yes"/>개인 메모 포함 · 기본 제외</label><p className="text-sm text-muted-foreground">연속 최대 12개월. 안내·거래 상세·분할 내역·월별 요약 4개 시트입니다. 거래처와 선택한 메모는 민감할 수 있습니다. 외부 AI에 직접 첨부하며, 다운로드 사본은 거래 삭제로 회수할 수 없습니다.</p><Button type="submit" disabled={fetcher.state!=='idle'}>XLSX 다운로드</Button>{fetcher.data?.error&&<p role="alert">{fetcher.data.error}</p>}</fetcher.Form>;
 }
 export default function FinanceTransactionsPage(){

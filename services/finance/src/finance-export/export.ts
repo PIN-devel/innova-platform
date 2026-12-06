@@ -12,7 +12,7 @@ export function createFinanceExport(db:ReturnType<typeof createDatabase>,busines
  const input=financeExportSchema.parse(value),revision=await financeRevision(db,owner),list=await business.list(owner),details:BusinessDetail[]=[];
  if(list.documents.reduce((sum,d)=>sum+d.eventCount,0)>50000)throw new AppError(413,'INVALID_INPUT','Export exceeds safe size; reduce retained history');
  for(let offset=0;offset<list.documents.length;offset+=8){const batch=await Promise.all(list.documents.slice(offset,offset+8).map(d=>business.find(owner,d.id)));for(const d of batch)if(d)details.push(d);}
- const records=await manual.list(owner),classified=await classification.read(owner),now=new Date().toISOString();
+ const records=await manual.list(owner),classified=await classification.read(owner,{includeHistory:false,prefetched:{businessList:list,cardDetails:details.filter(d=>d.document.kind==='kb-card-xlsx'),manualRecords:records}}),now=new Date().toISOString();
  const inRange=(date:string|null)=>date!==null&&date.slice(0,7)>=input.from&&date.slice(0,7)<=input.to;
  const transactions:ExportSheet={name:'거래 상세',rows:[['거래 ID','원천','거래 종류','기준일','거래처·거래명','원천 금액(KRW 정수 텍스트)','유효 금액(KRW 정수 텍스트)','소비 반영 여부','자료 문서 ID','관련 거래 ID','개인 메모','자료 상태']]};
  const splits:ExportSheet={name:'분할 내역',rows:[['거래 ID','카테고리 ID','카테고리명','배분 금액(KRW 정수 텍스트)']]};

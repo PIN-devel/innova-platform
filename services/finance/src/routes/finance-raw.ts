@@ -1,7 +1,7 @@
 import {createHash} from 'node:crypto';
-import {AUTH_COOKIE_NAME,AppError,invalidInput} from '@innova/auth-kit';
+import {AUTH_COOKIE_NAME,AppError,apiErrorBody,invalidInput} from '@innova/auth-kit';
 import type { FastifyInstance, FastifyRequest } from "fastify";
-import { financeRawImportSchema, financeRawResultSchema, financeRawFilesSchema, financeRawReadbackSchema } from "@innova/contracts";
+import { financeRawImportSchema, financeRawResultSchema, financeRawFilesSchema, financeRawReadbackSchema, toValidationErrorDetails } from "@innova/contracts";
 import type { FinanceRawRepository } from "../db/finance-raw.js";
 
 export async function financeRawRoutes(app: FastifyInstance, { repository, requireAuth, allowedOrigins }: {
@@ -18,9 +18,12 @@ export async function financeRawRoutes(app: FastifyInstance, { repository, requi
   app.setErrorHandler((error, _request, reply) => {
     const inputFailure = typeof error === "object" && error !== null && "code" in error && ["FST_ERR_CTP_INVALID_JSON_BODY", "FST_ERR_CTP_INVALID_JSON", "FST_ERR_CTP_EMPTY_JSON_BODY", "FST_ERR_CTP_BODY_TOO_LARGE"].includes(String(error.code));
     const safe = error instanceof AppError ? error : inputFailure ? invalidInput("Invalid Raw request") : new AppError(500, "INTERNAL_ERROR", "Raw operation failed");
-    return reply.code(safe.statusCode).send({ error: { code: safe.code, message: safe.message } });
+    return reply.code(safe.statusCode).send(apiErrorBody(safe));
   });
-  app.get("/files", async request => financeRawFilesSchema.parse({ files: await repository.list(request.authUser!.id) }));
+  app.get("/files", async request => {
+    const page = repository.listPage ? await repository.listPage(request.authUser!.id) : { files: await repository.list(request.authUser!.id), truncated: false };
+    return financeRawFilesSchema.parse(page);
+  });
   app.get<{ Params: { id: string } }>("/files/:id", async request => {
     if (!/^[a-f0-9-]{36}$/i.test(request.params.id)) throw new AppError(404, "NOT_FOUND", "Raw file not found");
     const found = await repository.find(request.authUser!.id, request.params.id);
@@ -29,7 +32,7 @@ export async function financeRawRoutes(app: FastifyInstance, { repository, requi
   });
   app.post("/imports", { bodyLimit: 8 * 1024 * 1024 }, async request => {
     const parsed = financeRawImportSchema.safeParse(request.body);
-    if (!parsed.success) throw invalidInput("Invalid Raw document");
+    if (!parsed.success) throw invalidInput("Invalid Raw document", toValidationErrorDetails(parsed.error, request.body));
     return financeRawResultSchema.parse(await repository.import(request.authUser!.id, parsed.data,{sessionHash:createHash('sha256').update(request.cookies[AUTH_COOKIE_NAME]??'').digest('hex')}));
   });
 }

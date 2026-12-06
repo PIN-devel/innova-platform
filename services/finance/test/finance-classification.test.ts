@@ -76,3 +76,40 @@ test('classification API denies foreign users/admin, stale actors, cross-origin 
  assert.equal((await app.inject({method:'POST',url,headers:{...headers(),'x-expected-user':f.other},payload})).statusCode,403);assert.equal((await app.inject({method:'POST',url,headers:{...headers(),origin:'https://evil.invalid'},payload})).statusCode,403);assert.equal((await app.inject({method:'POST',url,headers:headers(),payload:{...payload,owner:f.other}})).statusCode,400);approved=false;assert.equal((await app.inject({method:'POST',url,headers:headers(),payload})).statusCode,403);
 });
 
+test('classification.read with includeHistory=false skips history decryption and reuses prefetched data',async t=>{
+ const f=await fixture();t.after(()=>f.pg.close());
+ const id=f.detail.events.find(e=>e.kind==='card-purchase')!.id;
+ const fullInitial=await f.repository.read(f.owner);
+ const edit={...fullInitial.transactions.find(t=>t.event.id===id)!.effective!,note:'history-skip-note'};
+ await f.repository.change(f.owner,command(0,{type:'edit',edit}));
+
+ const full=await f.repository.read(f.owner);
+ assert.equal(full.history.length,1);
+
+ let listCalls=0,findCalls=0,manualCalls=0;
+ const countingBusiness={
+  ...f.business,
+  async list(owner:string){listCalls+=1;return f.business.list(owner);},
+  async find(owner:string,docId:string){findCalls+=1;return f.business.find(owner,docId);},
+ };
+ const countingManual={
+  list:async()=>{manualCalls+=1;return [];},
+  save:async()=>{throw new Error('unused');},
+ };
+ const countedRepo=createFinanceClassificationRepository(f.db,countingBusiness,f.cipher,countingManual);
+ const list=await f.business.list(f.owner);
+ const light=await countedRepo.read(f.owner,{
+  includeHistory:false,
+  prefetched:{businessList:list,cardDetails:[f.detail],manualRecords:[]},
+ });
+
+ assert.equal(listCalls,0);
+ assert.equal(findCalls,0);
+ assert.equal(manualCalls,0);
+ assert.equal(light.history.length,0);
+ assert.equal(light.revision,full.revision);
+ assert.deepEqual(light.categories,full.categories);
+ assert.deepEqual(light.transactions,full.transactions);
+ assert.deepEqual(light.summary,full.summary);
+});
+

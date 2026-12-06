@@ -39,3 +39,20 @@ test("API errors allow a missing request ID header", async (t) => {
     return true;
   });
 });
+
+test("UPSTREAM_AUTH_ERROR preserves code and server message in ApiError", async (t) => {
+  t.mock.method(globalThis, "fetch", async () => new Response(JSON.stringify({
+    error: { code: "UPSTREAM_AUTH_ERROR", message: "Upstream IAM token unavailable" },
+  }), {
+    status: 502,
+    headers: { "content-type": "application/json" },
+  }));
+
+  await assert.rejects(apiClient.get("/finance/raw/files"), (error) => {
+    assert.ok(error instanceof ApiError);
+    assert.equal(error.status, 502);
+    assert.equal(error.code, "UPSTREAM_AUTH_ERROR");
+    assert.equal(error.message, "Upstream IAM token unavailable");
+    return true;
+  });
+});

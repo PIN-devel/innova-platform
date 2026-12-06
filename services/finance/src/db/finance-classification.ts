@@ -1,18 +1,32 @@
 import {financeRevision,acquireFinanceScope} from './finance-write-scope.js';
 import type {FinanceManualRepository} from './finance-manual.js';
 import {and,desc,eq,lte,sql} from 'drizzle-orm';
-import {applyClassification,classificationCommandSchema,classificationStateSchema,classificationView,emptyClassification,type BusinessDetail,type ClassificationCommand,type ClassificationState,type ClassificationView} from '@innova/contracts';
+import {applyClassification,classificationCommandSchema,classificationStateSchema,classificationView,emptyClassification,type BusinessDetail,type BusinessList,type ClassificationCommand,type ClassificationState,type ClassificationView,type ManualTransaction} from '@innova/contracts';
 import type {createDatabase} from './client.js';
 import type {FinanceBusinessRepository} from './finance-business.js';
 import type {RawCipher} from '../finance-raw-crypto.js';
 import {AppError,invalidInput} from '@innova/auth-kit';
 import {financeClassificationWorkspaces as workspaces,financeClassificationRevisions as revisions} from './schema.js';
-export interface FinanceClassificationRepository {read(owner:string):Promise<ClassificationView>;change(owner:string,command:ClassificationCommand):Promise<ClassificationView>}
+export interface ClassificationReadOptions {
+ includeHistory?: boolean;
+ prefetched?: {
+  businessList?: BusinessList;
+  cardDetails?: BusinessDetail[];
+  manualRecords?: ManualTransaction[];
+ };
+}
+export interface FinanceClassificationRepository {read(owner:string,options?:ClassificationReadOptions):Promise<ClassificationView>;change(owner:string,command:ClassificationCommand):Promise<ClassificationView>}
 const aad=(owner:string,revision:number,kind:string)=>JSON.stringify(['finance-classification',1,owner,revision,kind]);
 export function createFinanceClassificationRepository(db:ReturnType<typeof createDatabase>,business:FinanceBusinessRepository,cipher:RawCipher,manual?:FinanceManualRepository):FinanceClassificationRepository {
- async function sources(owner:string){
-  const list=await business.list(owner),cardDocs=list.documents.filter(d=>d.kind==='kb-card-xlsx');
+ async function sources(owner:string,prefetched?:ClassificationReadOptions['prefetched']){
+  const list=prefetched?.businessList??await business.list(owner),cardDocs=list.documents.filter(d=>d.kind==='kb-card-xlsx');
   let count=0;for(const d of cardDocs){count+=d.eventCount;if(count>10000)throw new AppError(503,'INTERNAL_ERROR','Classification history requires review');}
+  if(prefetched?.cardDetails){
+   const byId=new Map(prefetched.cardDetails.map(detail=>[detail.document.id,detail]));
+   if(cardDocs.every(d=>d.state!=='accepted'||byId.has(d.id))){
+    return cardDocs.map(d=>d.state!=='accepted'?{document:d,events:[]}:byId.get(d.id)!);
+   }
+  }
   const details:BusinessDetail[]=[],accepted=cardDocs.filter(d=>d.state==='accepted');
   for(const d of cardDocs)if(d.state!=='accepted')details.push({document:d,events:[]});
   for(let index=0;index<accepted.length;index+=8){const batch=await Promise.all(accepted.slice(index,index+8).map(d=>business.find(owner,d.id)));for(const detail of batch)if(detail)details.push(detail);}
@@ -21,15 +35,18 @@ export function createFinanceClassificationRepository(db:ReturnType<typeof creat
  const decode=(owner:string,revision:number,payload:string)=>classificationStateSchema.parse(cipher.open(payload,aad(owner,revision,'state')));
  async function current(owner:string){const [row]=await db.select().from(workspaces).where(eq(workspaces.ownerId,owner));return {revision:row?.revision??0,state:row?decode(owner,row.revision,row.payloadCiphertext):emptyClassification(),updatedAt:row?.updatedAt.toISOString()??null};}
  const repository:FinanceClassificationRepository={
-  async read(owner){for(let attempt=0;attempt<3;attempt++){
-   const scope=await financeRevision(db,owner),snapshot=await current(owner);
-   const history=await db.select().from(revisions).where(and(eq(revisions.ownerId,owner),lte(revisions.revision,snapshot.revision))).orderBy(desc(revisions.revision));
-   const result=classificationView(snapshot.state,await sources(owner),snapshot.revision,snapshot.updatedAt,history.map(r=>{
-    const record=cipher.open(r.payloadCiphertext,aad(owner,r.revision,'history')) as {command:ClassificationCommand},command=classificationCommandSchema.parse(record.command),change=command.change;
-    return {revision:r.revision,operationId:r.operationId,createdAt:r.createdAt.toISOString(),type:change.type,eventId:change.type==='edit'?change.edit.eventId:'eventId' in change?change.eventId:null};
-   }),await manual?.list(owner)??[]);
-   if(await financeRevision(db,owner)===scope)return result;
-  }throw new AppError(409,'CONFLICT','Finance data changed; retry classification');},
+  async read(owner,options){
+   const includeHistory=options?.includeHistory??true;
+   for(let attempt=0;attempt<3;attempt++){
+    const scope=await financeRevision(db,owner),snapshot=await current(owner);
+    const history=includeHistory?await db.select().from(revisions).where(and(eq(revisions.ownerId,owner),lte(revisions.revision,snapshot.revision))).orderBy(desc(revisions.revision)):[];
+    const manualRecords=options?.prefetched?.manualRecords??(await manual?.list(owner)??[]);
+    const result=classificationView(snapshot.state,await sources(owner,options?.prefetched),snapshot.revision,snapshot.updatedAt,history.map(r=>{
+     const record=cipher.open(r.payloadCiphertext,aad(owner,r.revision,'history')) as {command:ClassificationCommand},command=classificationCommandSchema.parse(record.command),change=command.change;
+     return {revision:r.revision,operationId:r.operationId,createdAt:r.createdAt.toISOString(),type:change.type,eventId:change.type==='edit'?change.edit.eventId:'eventId' in change?change.eventId:null};
+    }),manualRecords);
+    if(await financeRevision(db,owner)===scope)return result;
+   }throw new AppError(409,'CONFLICT','Finance data changed; retry classification');},
   async change(owner,command){
    const scope=await financeRevision(db,owner),snapshot=await current(owner);
    const [previous]=await db.select().from(revisions).where(and(eq(revisions.ownerId,owner),eq(revisions.operationId,command.operationId)));
