@@ -6,7 +6,7 @@ import {PGlite} from '@electric-sql/pglite';
 import {drizzle} from 'drizzle-orm/neon-http';
 import type {NeonQueryFunction} from '@neondatabase/serverless';
 import {bankRawColumns,financeRawDocumentSchema,type FinanceRawImport} from '@innova/contracts';
-import {createFinanceRawRepository} from '../src/db/finance-raw.js';
+import {createFinanceRawRepository,FINANCE_RAW_FILES_LIMIT} from '../src/db/finance-raw.js';
 import {createRawCipher} from '../src/finance-raw-crypto.js';
 import {buildApp} from '../src/app.js';
 import type {UserLookup} from '../src/db/users.js';
@@ -58,7 +58,7 @@ test('Raw route requires approved owner and expected actor/Origin; errors never 
  for(const h of [{...headers(),origin:'https://evil.invalid'},{...headers(),origin:''},{...headers(),'x-finance-request':''}])assert.equal((await app.inject({method:'POST',url:'/api/finance/raw/imports',headers:h,payload:data})).statusCode,403);
  assert.equal((await app.inject({url:'/api/finance/raw/files',headers:{...headers(),'sec-fetch-site':'cross-site'}})).statusCode,200);
  for(const h of [{...headers(),origin:'https://evil.invalid','sec-fetch-site':'cross-site'},{...headers(),origin:'','sec-fetch-site':'cross-site'}])assert.equal((await app.inject({url:'/api/finance/raw/files',headers:h})).statusCode,403);
- const invalid=await app.inject({method:'POST',url:'/api/finance/raw/imports',headers:headers(),payload:{...data,privateMarker:'SYNTHETIC_PRIVATE_MARKER'}});assert.equal(invalid.statusCode,400);assert.equal(invalid.body.includes('SYNTHETIC_PRIVATE_MARKER'),false);
+ const invalid=await app.inject({method:'POST',url:'/api/finance/raw/imports',headers:headers(),payload:{...data,privateMarker:'SYNTHETIC_PRIVATE_MARKER'}});assert.equal(invalid.statusCode,400);assert.equal(invalid.body.includes('SYNTHETIC_PRIVATE_MARKER'),false);assert.ok(Array.isArray(invalid.json().error.details));assert.ok(invalid.json().error.details.length>0);
  const readback=await app.inject({url:`/api/finance/raw/files/${id}`,headers:headers()});assert.equal(readback.statusCode,200);assert.equal(readback.headers['cache-control'],'no-store');assert.match(String(readback.headers.vary),/Cookie/i);assert.equal(readback.body.includes(data.document.fileHash),false);
 });
 test('AEAD rejects tampering and different owner/file/row purpose',()=>{
@@ -73,7 +73,26 @@ test('AEAD rejects tampering and different owner/file/row purpose',()=>{
  const logger=createApplicationLogger({destination:{write(chunk){logs+=chunk;}}});
  const users={findById:async(id:string)=>({id,email:'synthetic@example.invalid',passwordHash:'unused',role:'member',approvalStatus:'approved'})} as UserLookup;
  
- const app=buildApp({logger,userLookup:users,financeRawRepository:{...repo,list:async()=>{throw Error('SYNTHETIC_SECRET_DB_ERROR');}},jwtSecret:'test-only-secret-at-least-thirty-two-characters'});t.after(()=>app.close());await app.ready();
+ const app=buildApp({logger,userLookup:users,financeRawRepository:{...repo,list:async()=>{throw Error('SYNTHETIC_SECRET_DB_ERROR');},listPage:async()=>{throw Error('SYNTHETIC_SECRET_DB_ERROR');}},jwtSecret:'test-only-secret-at-least-thirty-two-characters'});t.after(()=>app.close());await app.ready();
  const headers={cookie:`innova_auth=${app.jwt.sign({sub:owner})}`,'x-expected-user':owner};
  const response=await app.inject({url:'/api/finance/raw/files',headers});assert.equal(response.statusCode,500);assert.equal(response.headers['cache-control'],'no-store');assert.equal(response.body.includes('SYNTHETIC_SECRET_DB_ERROR'),false);assert.equal(logs.includes('SYNTHETIC_SECRET_DB_ERROR'),false);
  });
+
+test('Raw listPage reports truncated=true when files exceed FINANCE_RAW_FILES_LIMIT',async t=>{
+ const {pg,repo}=await fixture();t.after(()=>pg.close());
+ const users={findById:async(id:string)=>({id,email:'synthetic@example.invalid',passwordHash:'unused',role:'member',approvalStatus:'approved'})} as UserLookup;
+ const app=buildApp({logger:false,userLookup:users,financeRawRepository:repo,jwtSecret:'test-only-secret-at-least-thirty-two-characters'});t.after(()=>app.close());await app.ready();
+ const headers={cookie:`innova_auth=${app.jwt.sign({sub:owner})}`,'x-expected-user':owner};
+ const base=input();
+ for(let i=0;i<=FINANCE_RAW_FILES_LIMIT;i++){
+  const hex=i.toString(16).padStart(64,'0');
+  await repo.import(owner,{batchId:randomUUID(),document:{...base.document,fileHash:hex}});
+ }
+ const page=await repo.listPage!(owner);
+ assert.equal(page.files.length,FINANCE_RAW_FILES_LIMIT);
+ assert.equal(page.truncated,true);
+ const res=await app.inject({url:'/api/finance/raw/files',headers});
+ assert.equal(res.statusCode,200);
+ assert.equal(res.json().files.length,FINANCE_RAW_FILES_LIMIT);
+ assert.equal(res.json().truncated,true);
+});

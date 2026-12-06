@@ -72,3 +72,82 @@ test('Raw command caches confirmed metadata only and rejects a late save after a
  assert.equal(results[0].status,'saved');assert.deepEqual(client.getQueryData(financeRawKeys.files(owner,0)),{files:[file]});assert.equal(JSON.stringify(client.getQueryData(financeRawKeys.files(owner,0))).includes('PRIVATE_RAW_MARKER'),false);
  changed=true;await assert.rejects(importRawFiles(client,owner,0,[input()],'',new AbortController().signal));assert.equal(client.getQueryData(financeRawKeys.files(owner,0)),undefined);
 });
+
+test('rawAction preserves ImportValidationError messages and MSW/UI expose 100-item truncation',async t=>{
+ const vite=await createServer({server:{middlewareMode:true,hmr:false,ws:false},appType:'custom'});t.after(()=>vite.close());
+ const {QueryClient,QueryClientProvider}=await import('@tanstack/react-query');
+ const {createElement}=await import('react');
+ const {renderToStaticMarkup}=await import('react-dom/server');
+ const {createMemoryRouter,RouterProvider}=await import('react-router');
+ const {rawAction}=await vite.ssrLoadModule('/src/pages/finance-raw/route.ts');
+ const {default:FinanceRawPage}=await vite.ssrLoadModule('/src/pages/finance-raw/finance-raw-page.tsx');
+ const {authKeys}=await vite.ssrLoadModule('/src/entities/auth/queries.ts');
+ const {financeRawKeys}=await vite.ssrLoadModule('/src/entities/finance-raw/queries.ts');
+ const {pdfPasswordKeys}=await vite.ssrLoadModule('/src/entities/finance-pdf-password/queries.ts');
+
+ const client=new QueryClient({defaultOptions:{queries:{retry:false}}});t.after(()=>client.clear());
+ const owner=crypto.randomUUID();
+ const authUser={id:owner,email:'synthetic@example.invalid',role:'member',approvalStatus:'approved'};
+ client.setQueryData(authKeys.me,authUser);
+ const context={get:()=>({user:authUser,epoch:0})};
+ const action=rawAction(client);
+
+ const makeRequest=(files)=>{
+  const form=new FormData();
+  for(const f of files)form.append('files',f);
+  return new Request('http://localhost/motifin/import',{method:'POST',body:form});
+ };
+
+ const emptyRes=await action({request:makeRequest([]),context,params:{}});
+ assert.equal(emptyRes.init?.status,400);
+ assert.equal(emptyRes.data.error,'한 번에 파일 1~10개를 선택해 주세요.');
+
+ const bigFile=new File([new Uint8Array(1)],'huge.xlsx');
+ Object.defineProperty(bigFile,'size',{value:20_000_001});
+ const bigRequest={
+  url:'http://localhost/motifin/import',
+  signal:new AbortController().signal,
+  async formData(){
+   const entries=new Map([['intent',''],['password',''],['accountPassword',''],['useSaved',''],['savePassword','']]);
+   return {get:k=>entries.get(k)??null,getAll:k=>k==='files'?[bigFile]:[],delete:k=>entries.delete(k)};
+  },
+ };
+ const bigRes=await action({request:bigRequest,context,params:{}});
+ assert.equal(bigRes.init?.status,400);
+ assert.equal(bigRes.data.error,'20MB 이하의 파일만 가져올 수 있습니다.');
+
+ const pdfFile=new File([new TextEncoder().encode('%PDF-1.7')],'bank.pdf');
+ const savedUnavailableReq={
+  url:'http://localhost/motifin/import',
+  signal:new AbortController().signal,
+  async formData(){
+   const entries=new Map([['intent',''],['password',''],['accountPassword',''],['useSaved','on'],['savePassword','']]);
+   return {get:k=>entries.get(k)??null,getAll:k=>k==='files'?[pdfFile]:[],delete:k=>entries.delete(k)};
+  },
+ };
+ const priorFetch=globalThis.fetch;
+ globalThis.fetch=async()=>new Response(JSON.stringify({stored:false,revision:0,updatedAt:null,available:false,canUse:false,reauthRequired:true}),{status:200,headers:{'content-type':'application/json'}});
+ t.after(()=>{globalThis.fetch=priorFetch;});
+ const savedRes=await action({request:savedUnavailableReq,context,params:{}});
+ assert.equal(savedRes.init?.status,400);
+ assert.equal(savedRes.data.error,'저장된 PDF 암호를 사용할 수 없습니다.');
+ globalThis.fetch=priorFetch;
+
+ let user={id:owner,email:'synthetic@example.invalid',role:'member',approvalStatus:'approved'};
+ const server=setupServer(...createFinanceRawHandlers(()=>user));server.listen({onUnhandledRequest:'error'});t.after(()=>server.close());
+ const headers={'x-expected-user':owner,'x-finance-request':'1',origin:'http://localhost','content-type':'application/json'};
+ for(let i=0;i<=100;i++){
+  const document={kind:'kb-bank-pdf',fileHash:i.toString(16).padStart(64,'0'),parserVersion:'kb-raw-v1',metadata:[{key:'account',value:'synthetic',page:1}],rows:[{sequence:1,page:1,sourceRow:1,kind:'transaction',cells:bankRawColumns.map(column=>({column,value:null,type:'blank'}))}]};
+  const r=await fetch('http://localhost/api/finance/raw/imports',{method:'POST',headers,body:JSON.stringify({batchId:crypto.randomUUID(),document})});
+  assert.equal(r.status,200);
+ }
+ const listRes=await (await fetch('http://localhost/api/finance/raw/files',{headers})).json();
+ assert.equal(listRes.files.length,100);
+ assert.equal(listRes.truncated,true);
+
+ client.setQueryData(financeRawKeys.files(owner,0),listRes);
+ client.setQueryData(pdfPasswordKeys.status(owner,0),{stored:false,revision:0,updatedAt:null,available:false,canUse:false,reauthRequired:true});
+ const router=createMemoryRouter([{path:'/motifin/import',element:createElement(FinanceRawPage)}],{initialEntries:['/motifin/import']});
+ const html=renderToStaticMarkup(createElement(QueryClientProvider,{client},createElement(RouterProvider,{router})));
+ assert.ok(html.includes('최근 100건만 표시합니다.'));
+});
