@@ -50,7 +50,7 @@ Hotfix는 최신 main에서 최소 수정 → main merge → 필요한 운영 �
 | 필수 체크 | GitGuardian Security Checks | GitGuardian Security Checks |
 | 필수 승인 수 / 체크의 최신 base 요구 | 0 / 꺼짐 | 0 / 꺼짐 |
 
-[main ruleset](https://github.com/PIN-devel/innova-platform/rules/24040542), [develop ruleset](https://github.com/PIN-devel/innova-platform/rules/24040617)이 실제 설정의 기준이다. 저장소 병합 후 자동 삭제·auto-merge는 꺼져 있다. 정책이 출발 브랜치별 방식을 자동 강제하지 않으며 자체 코드 검증 CI도 아직 없다. 기존 Linear 상태 자동화는 별도로 존재한다.
+[main ruleset](https://github.com/PIN-devel/innova-platform/rules/24040542), [develop ruleset](https://github.com/PIN-devel/innova-platform/rules/24040617)이 실제 설정의 기준이다. 저장소 병합 후 자동 삭제·auto-merge는 꺼져 있다. ruleset 자체는 출발 브랜치별 병합 방식을 강제하지 않으며, 공용 코드 검증 CI(`.github/workflows/ci.yml`: `pnpm typecheck`, `pnpm test`, `pnpm lint`)와 웹 브라우저 E2E(`.github/workflows/web-e2e.yml`)가 PR에서 실행된다. 기존 Linear 상태 자동화는 별도로 존재한다.
 
 설정이 변하면 관련 값만 확인하고 문서를 갱신한다. ruleset 일시 해제를 상시 병합 절차로 사용하지 않는다. 설정/CI/자동 삭제를 새로 구현하는 작업은 별도 범위다.
 

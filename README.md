@@ -81,10 +81,10 @@ pnpm docker:up
 ### 3) 개별 마이크로서비스 단독 개발
 독립 서비스 단위로 개발 서버를 기동합니다:
 ```sh
-pnpm dev:auth      # 포트 8080 (또는 PORT 설정값)
-pnpm dev:learning  # 포트 8080
-pnpm dev:finance   # 포트 8080
-pnpm dev:ai        # 포트 8080
+pnpm dev:auth      # 기본 8080 (.env.example 권장 로컬 포트: 8081)
+pnpm dev:learning  # 기본 8080 (.env.example 권장 로컬 포트: 8082)
+pnpm dev:finance   # 기본 8080 (.env.example 권장 로컬 포트: 8083)
+pnpm dev:ai        # 기본 8080 (.env.example 권장 로컬 포트: 8084)
 ```
 
 ---

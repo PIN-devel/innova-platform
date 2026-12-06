@@ -4,7 +4,7 @@ Innova 플랫폼의 학습(Exam Drill 및 Curriculum) 마이크로서비스입�
 
 ## 기술 스택
 - **런타임**: Node.js (v24), Fastify 5
-- **ORM / DB**: Drizzle ORM, Neon PostgreSQL (`innova_learning` 전용 데이터베이스, Exam 3개 + Curriculum 9개 테이블)
+- **ORM / DB**: Drizzle ORM, Neon PostgreSQL (`innova_learning` 전용 데이터베이스, Exam 3개 + Curriculum 10개 총 13개 `exam_*` 테이블)
 - **에셋 스토리지**: Google Cloud Storage (`gs://innova-assets`, Cloud Run Metadata Server ADC 토큰 조회 기반 무키 서빙)
 - **공유 패키지**: `@innova/contracts`, `@innova/auth-kit`
 

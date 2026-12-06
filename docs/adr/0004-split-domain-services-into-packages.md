@@ -1,6 +1,6 @@
 # ADR-0004: 도메인별 마이크로서비스 패키지(`services/*`) 분리, 독립 DB 구축 및 공통 인증 킷(`auth-kit`) 채택
 
-- 상태: 승인됨(Accepted)
+- 상태: 부분 대체됨(Partially Superseded — 결정 3의 레거시 `exam_drill_auth` 쿠키명은 `innova_auth`로 전환 완료; `apps/api-gateway/AGENTS.md` 및 `scripts/validate-config.sh` 기준)
 - 결정일: 2026-11-09
 - 적용 범위: 저장소 공통 (`services/*`, `packages/auth-kit`, `apps/api-gateway`, `apps/api`)
 - 관련 이슈: Linear [PIN-71](https://linear.app/pin-dev/issue/PIN-71), [PIN-75](https://linear.app/pin-dev/issue/PIN-75)
