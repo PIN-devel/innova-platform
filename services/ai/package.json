@@ -1,12 +1,12 @@
 {
   "name": "@innova/ai",
   "version": "0.1.0",
-  "description": "Innova AI (K-EXAONE 2.5 PoC) service",
   "private": true,
-  "type": "module",
+  "description": "Innova AI (K-EXAONE 2.5 PoC) service",
   "files": [
     "dist"
   ],
+  "type": "module",
   "scripts": {
     "dev": "tsx watch src/server.ts",
     "build": "tsc -p tsconfig.json",

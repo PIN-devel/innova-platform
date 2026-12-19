@@ -1,12 +1,7 @@
 import type { Exercise, ExerciseType, BankFile } from "@/entities/bank";
 import type { ConceptNote } from "@/entities/concept";
 import type { ScenarioNote } from "@/entities/scenario";
-import {
-  makeCloze,
-  makeMcq,
-  makeScenario,
-  makeShort,
-} from "./from-notes";
+import { makeCloze, makeMcq, makeScenario, makeShort } from "./from-notes";
 
 /**
  * DRILL-24 (G4) type-upgrade map — 재인 → 소환 → 사례 (one step harder)
@@ -34,21 +29,38 @@ export const TYPE_UPGRADE_MAP = {
 export type WrongTypeMap = Partial<Record<string, ExerciseType>>;
 
 function topicKey(value: string): string {
-  return value.toLowerCase().trim()
+  return value
+    .toLowerCase()
+    .trim()
     .replace(/^(aws|amazon)\s+/, "")
     .replace(/[^a-z0-9가-힣]/g, "");
 }
 
 // Scope and broad trade-offs are not evidence that two notes test the same concept.
 const CONTEXT_TAGS = new Set([
-  "cost", "security", "networking", "governance", "identity", "performance",
-  "reliability", "storage", "ha", "dr", "hybrid", "multiaccount", "crossaccount",
-  "deployment", "modernization", "observability", "operationalexcellence",
+  "cost",
+  "security",
+  "networking",
+  "governance",
+  "identity",
+  "performance",
+  "reliability",
+  "storage",
+  "ha",
+  "dr",
+  "hybrid",
+  "multiaccount",
+  "crossaccount",
+  "deployment",
+  "modernization",
+  "observability",
+  "operationalexcellence",
   "currentservicename",
 ]);
 
 function isTopicTag(tag: string): boolean {
-  const scope = /^(sap[- ]?c02|aws|d\d+|t\d+\.\d+|(?:domain|chapter|unit|task|difficulty)[: -].*)$/i;
+  const scope =
+    /^(sap[- ]?c02|aws|d\d+|t\d+\.\d+|(?:domain|chapter|unit|task|difficulty)[: -].*)$/i;
   return !scope.test(tag.trim()) && !CONTEXT_TAGS.has(topicKey(tag));
 }
 
@@ -67,15 +79,19 @@ export function findRelatedScenario(
         return false;
       }
       const scenarioTasks = scenario.tags.filter((tag) => /^T\d+\.\d+$/i.test(tag));
-      return !tasks.length || !scenarioTasks.length
-        || tasks.some((task) => scenarioTasks.some(
-          (other) => task.toLowerCase() === other.toLowerCase(),
-        ));
+      return (
+        !tasks.length ||
+        !scenarioTasks.length ||
+        tasks.some((task) =>
+          scenarioTasks.some((other) => task.toLowerCase() === other.toLowerCase()),
+        )
+      );
     })
     .map((scenario) => {
       const tags = new Set(scenario.tags.filter(isTopicTag).map(topicKey));
       const score = [...tags].reduce(
-        (sum, tag) => sum + (names.has(tag) ? 3 : topics.has(tag) ? 1 : 0), 0,
+        (sum, tag) => sum + (names.has(tag) ? 3 : topics.has(tag) ? 1 : 0),
+        0,
       );
       return { scenario, score };
     })

@@ -58,7 +58,9 @@ export function createApplicationLogger({
   destination?: DestinationStream;
 } = {}): Logger {
   if (!supportedLogLevels.has(level)) {
-    throw new Error(`Invalid LOG_LEVEL "${level}". Expected one of: ${[...supportedLogLevels].join(", ")}`);
+    throw new Error(
+      `Invalid LOG_LEVEL "${level}". Expected one of: ${[...supportedLogLevels].join(", ")}`,
+    );
   }
 
   return pino({ level, redact: { paths: sensitivePaths, censor: "[REDACTED]" } }, destination);

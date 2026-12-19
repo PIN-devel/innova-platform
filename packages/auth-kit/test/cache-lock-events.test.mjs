@@ -67,7 +67,9 @@ describe("CacheStore", () => {
       const cmd = JSON.parse(init.body);
       calls.push({ headers: init.headers, cmd });
       if (cmd[0] === "GET") {
-        return new Response(JSON.stringify({ result: JSON.stringify({ id: "u1" }) }), { status: 200 });
+        return new Response(JSON.stringify({ result: JSON.stringify({ id: "u1" }) }), {
+          status: 200,
+        });
       }
       if (cmd[0] === "SET" && cmd.includes("NX")) {
         return new Response(JSON.stringify({ result: "OK" }), { status: 200 });
@@ -151,7 +153,13 @@ describe("DistributedLock", () => {
 });
 
 describe("EventPublisher, Fan-out Push, Idempotency & DLQ", () => {
-  async function createConsumerApp({ consumerName, internalToken, onEvent, cacheStore = createInMemoryCacheStore(), deadLetterSink }) {
+  async function createConsumerApp({
+    consumerName,
+    internalToken,
+    onEvent,
+    cacheStore = createInMemoryCacheStore(),
+    deadLetterSink,
+  }) {
     const app = Fastify({ logger: false });
     app.setErrorHandler((error, _req, reply) => {
       if (error instanceof AppError) {
@@ -191,7 +199,9 @@ describe("EventPublisher, Fan-out Push, Idempotency & DLQ", () => {
       "https://pubsub.googleapis.com/v1/projects/innova-proj/topics/innova-user-events:publish",
     );
     assert.equal(captured.headers.authorization, "Bearer adc-token-1");
-    const decoded = JSON.parse(Buffer.from(captured.body.messages[0].data, "base64").toString("utf8"));
+    const decoded = JSON.parse(
+      Buffer.from(captured.body.messages[0].data, "base64").toString("utf8"),
+    );
     assert.deepEqual(decoded, event);
   });
 
@@ -244,7 +254,10 @@ describe("EventPublisher, Fan-out Push, Idempotency & DLQ", () => {
         headers: init.headers,
         payload: JSON.parse(init.body),
       });
-      return new Response(res.body, { status: res.statusCode, headers: { "content-type": "application/json" } });
+      return new Response(res.body, {
+        status: res.statusCode,
+        headers: { "content-type": "application/json" },
+      });
     };
 
     const publisher = createHttpFanoutPublisher({
@@ -314,7 +327,9 @@ describe("EventPublisher, Fan-out Push, Idempotency & DLQ", () => {
       () => verifyInternalEventToken(undefined, undefined, { requireToken: true }),
       (err) => err instanceof AppError && err.statusCode === 503 && err.code === "INTERNAL_ERROR",
     );
-    assert.doesNotThrow(() => verifyInternalEventToken(undefined, undefined, { requireToken: false }));
+    assert.doesNotThrow(() =>
+      verifyInternalEventToken(undefined, undefined, { requireToken: false }),
+    );
 
     const warnings = [];
     const mockLogger = {
@@ -364,7 +379,9 @@ describe("EventPublisher, Fan-out Push, Idempotency & DLQ", () => {
 
 function createFakeJwtWithExp(expSeconds) {
   const header = Buffer.from(JSON.stringify({ alg: "RS256", typ: "JWT" })).toString("base64url");
-  const payload = Buffer.from(JSON.stringify({ exp: expSeconds, aud: "https://auth.example.run.app" })).toString("base64url");
+  const payload = Buffer.from(
+    JSON.stringify({ exp: expSeconds, aud: "https://auth.example.run.app" }),
+  ).toString("base64url");
   return `${header}.${payload}.sig`;
 }
 
@@ -426,7 +443,10 @@ describe("GCP OIDC Identity Token Provider & RemoteUserLookup", () => {
     const emptyProvider = createGcpIdentityTokenProvider({
       fetchImpl: async () => new Response("   ", { status: 200 }),
     });
-    await assert.rejects(() => emptyProvider("https://auth.example.run.app"), /empty identity token/);
+    await assert.rejects(
+      () => emptyProvider("https://auth.example.run.app"),
+      /empty identity token/,
+    );
   });
 
   it("injects X-Serverless-Authorization and Authorization headers when IAM auth is enabled and skips metadata when disabled", async () => {
@@ -439,7 +459,9 @@ describe("GCP OIDC Identity Token Provider & RemoteUserLookup", () => {
         const strUrl = String(url);
         calls.push({ url: strUrl, headers: init?.headers ?? {} });
         if (strUrl.startsWith("http://metadata.google.internal/")) {
-          return new Response(createFakeJwtWithExp(Math.floor(Date.now() / 1000) + 600), { status: 200 });
+          return new Response(createFakeJwtWithExp(Math.floor(Date.now() / 1000) + 600), {
+            status: 200,
+          });
         }
         return new Response(
           JSON.stringify({
@@ -471,17 +493,28 @@ describe("GCP OIDC Identity Token Provider & RemoteUserLookup", () => {
       enableIamAuth: false,
       fetchImpl: async (url, init) => {
         localCalls.push({ url: String(url), headers: init?.headers ?? {} });
-        return new Response(JSON.stringify({ user: { id: "u2", email: "u2@example.com", approvalStatus: "approved", role: "member" } }), {
-          status: 200,
-          headers: { "content-type": "application/json" },
-        });
+        return new Response(
+          JSON.stringify({
+            user: { id: "u2", email: "u2@example.com", approvalStatus: "approved", role: "member" },
+          }),
+          {
+            status: 200,
+            headers: { "content-type": "application/json" },
+          },
+        );
       },
     });
     const localUser = await lookupDisabled.findById("u2");
     assert.equal(localUser?.id, "u2");
     assert.equal(localCalls.length, 1);
     assert.equal(localCalls[0].headers["x-serverless-authorization"], undefined);
-    assert.equal(resolveRuntimeIdTokenProvider({ enableIamAuth: false, targetUrl: "https://auth.example.run.app" }), undefined);
+    assert.equal(
+      resolveRuntimeIdTokenProvider({
+        enableIamAuth: false,
+        targetUrl: "https://auth.example.run.app",
+      }),
+      undefined,
+    );
   });
 });
 
@@ -530,10 +563,32 @@ describe("InMemory eviction and readiness check", () => {
 
   it("createApprovedAdminAuthGuard allows approved admin and blocks pending/rejected/member", async () => {
     const usersById = new Map([
-      ["approved-admin", { id: "approved-admin", email: "a@example.com", role: "admin", approvalStatus: "approved" }],
-      ["pending-admin", { id: "pending-admin", email: "pa@example.com", role: "admin", approvalStatus: "pending" }],
-      ["rejected-admin", { id: "rejected-admin", email: "ra@example.com", role: "admin", approvalStatus: "rejected" }],
-      ["approved-member", { id: "approved-member", email: "m@example.com", role: "member", approvalStatus: "approved" }],
+      [
+        "approved-admin",
+        { id: "approved-admin", email: "a@example.com", role: "admin", approvalStatus: "approved" },
+      ],
+      [
+        "pending-admin",
+        { id: "pending-admin", email: "pa@example.com", role: "admin", approvalStatus: "pending" },
+      ],
+      [
+        "rejected-admin",
+        {
+          id: "rejected-admin",
+          email: "ra@example.com",
+          role: "admin",
+          approvalStatus: "rejected",
+        },
+      ],
+      [
+        "approved-member",
+        {
+          id: "approved-member",
+          email: "m@example.com",
+          role: "member",
+          approvalStatus: "approved",
+        },
+      ],
     ]);
     const lookup = { findById: async (id) => usersById.get(id) };
     const requireAdmin = createAdminAuthGuard(lookup);

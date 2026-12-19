@@ -19,13 +19,7 @@ export type BankFile = {
   scenarios: ScenarioNote[];
 };
 
-export type ExerciseType =
-  | "pair"
-  | "mcq"
-  | "cloze"
-  | "short"
-  | "ox"
-  | "scenario_mcq";
+export type ExerciseType = "pair" | "mcq" | "cloze" | "short" | "ox" | "scenario_mcq";
 
 export type PairItem = {
   noteId: string;
@@ -93,13 +87,7 @@ export type OxExercise = {
   trapWhy: string;
 };
 
-export type Exercise = (
-  | PairExercise
-  | McqExercise
-  | ClozeExercise
-  | ShortExercise
-  | OxExercise
-) & {
+export type Exercise = (PairExercise | McqExercise | ClozeExercise | ShortExercise | OxExercise) & {
   /** Original wrong note; noteId still identifies the displayed content. */
   reviewSourceNoteId?: string;
 };

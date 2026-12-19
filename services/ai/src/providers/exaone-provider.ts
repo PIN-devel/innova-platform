@@ -6,8 +6,7 @@ import {
 import type { AiChatStreamRequestParams, RateGate } from "./types.js";
 import { ExaoneRateGate } from "./rate-gate.js";
 
-export interface ExaoneProviderConfig
-  extends Partial<OpenAiCompatibleProviderConfig> {
+export interface ExaoneProviderConfig extends Partial<OpenAiCompatibleProviderConfig> {
   apiKey?: string;
   baseUrl?: string;
   fetchImpl?: typeof fetch;
@@ -19,10 +18,7 @@ export class ExaoneChatProvider extends OpenAiCompatibleProvider {
     super({
       providerName: "exaone",
       modelId: EXAONE_MODEL_ID,
-      baseUrl:
-        config.baseUrl ??
-        process.env.EXAONE_API_BASE_URL ??
-        "https://api.exaone.ai/v1",
+      baseUrl: config.baseUrl ?? process.env.EXAONE_API_BASE_URL ?? "https://api.exaone.ai/v1",
       apiKey: config.apiKey ?? process.env.EXAONE_API_KEY,
       fetchImpl: config.fetchImpl,
       rateGate: config.rateGate ?? new ExaoneRateGate(1_000),
@@ -33,9 +29,7 @@ export class ExaoneChatProvider extends OpenAiCompatibleProvider {
     });
   }
 
-  protected override buildRequestBody(
-    params: AiChatStreamRequestParams,
-  ): Record<string, unknown> {
+  protected override buildRequestBody(params: AiChatStreamRequestParams): Record<string, unknown> {
     return {
       model: this.modelId,
       messages: params.messages,
@@ -47,9 +41,7 @@ export class ExaoneChatProvider extends OpenAiCompatibleProvider {
     };
   }
 
-  override async *streamChat(
-    params: AiChatStreamRequestParams,
-  ): AsyncGenerator<AiChatStreamEvent> {
+  override async *streamChat(params: AiChatStreamRequestParams): AsyncGenerator<AiChatStreamEvent> {
     let hasStartedContent = false;
     for await (const event of super.streamChat(params)) {
       if (event.type === "content") {

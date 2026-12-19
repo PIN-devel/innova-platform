@@ -41,11 +41,7 @@ function ok(exercise: Exercise, expected: string, extra?: string): GradeOk {
   };
 }
 
-function wrong(
-  exercise: Exercise,
-  expected: string,
-  extra?: string,
-): GradeWrong {
+function wrong(exercise: Exercise, expected: string, extra?: string): GradeWrong {
   return {
     correct: false,
     nearMiss: false,
@@ -99,8 +95,10 @@ function gradePair(
   if (given.length !== exercise.pairs.length) {
     return wrong(exercise, expectedLabel(exercise));
   }
-  if (new Set(given.map((link) => link.leftId)).size !== exercise.pairs.length ||
-      new Set(given.map((link) => link.rightId)).size !== exercise.pairs.length) {
+  if (
+    new Set(given.map((link) => link.leftId)).size !== exercise.pairs.length ||
+    new Set(given.map((link) => link.rightId)).size !== exercise.pairs.length
+  ) {
     return wrong(exercise, expectedLabel(exercise));
   }
   const allMatch = given.every((link) => {
@@ -131,9 +129,7 @@ function gradeCloze(
   const expected = expectedLabel(exercise);
   if (exercise.isList && exercise.answers.length === 1) {
     const accepted = exercise.answers.flat();
-    return answersMatch(raw, accepted)
-      ? ok(exercise, expected)
-      : wrong(exercise, expected);
+    return answersMatch(raw, accepted) ? ok(exercise, expected) : wrong(exercise, expected);
   }
   const parts = raw
     .split(/\s*\|\s*/)
@@ -146,9 +142,7 @@ function gradeCloze(
   }
   const allOk =
     parts.length === exercise.answers.length &&
-    exercise.answers.every((accepted, i) =>
-      answersMatch(parts[i] ?? "", accepted),
-    );
+    exercise.answers.every((accepted, i) => answersMatch(parts[i] ?? "", accepted));
   return allOk ? ok(exercise, expected) : wrong(exercise, expected);
 }
 
@@ -187,10 +181,7 @@ function gradeOx(
   return wrong(exercise, expected, exercise.trapWhy);
 }
 
-export function givenToString(
-  given: GradeInput["given"],
-  exercise: Exercise,
-): string {
+export function givenToString(given: GradeInput["given"], exercise: Exercise): string {
   if (typeof given === "boolean") return given ? "참" : "거짓";
   if (typeof given === "number") {
     if (exercise.type === "mcq" || exercise.type === "scenario_mcq") {

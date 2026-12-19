@@ -14,7 +14,10 @@ export default {
       meta: {
         type: "problem",
         schema: [],
-        messages: { reverse: "FSD layer dependency {{from}} → {{to}} is forbidden. Move the responsibility to its owning layer." },
+        messages: {
+          reverse:
+            "FSD layer dependency {{from}} → {{to}} is forbidden. Move the responsibility to its owning layer.",
+        },
       },
       create(context) {
         const filename = context.filename;
@@ -26,9 +29,12 @@ export default {
           const specifier = source.value.split(/[?#]/)[0];
           let target;
           if (specifier.startsWith("@/")) target = path.resolve(sourceRoot, specifier.slice(2));
-          else if (specifier.startsWith(".")) target = path.resolve(path.dirname(filename), specifier);
-          else if (specifier.startsWith("/src/")) target = path.resolve(sourceRoot, specifier.slice(5));
-          else if (specifier.startsWith("src/")) target = path.resolve(sourceRoot, specifier.slice(4));
+          else if (specifier.startsWith("."))
+            target = path.resolve(path.dirname(filename), specifier);
+          else if (specifier.startsWith("/src/"))
+            target = path.resolve(sourceRoot, specifier.slice(5));
+          else if (specifier.startsWith("src/"))
+            target = path.resolve(sourceRoot, specifier.slice(4));
           else return;
           const to = layerOf(target);
           const toIndex = layers.indexOf(to);
@@ -44,7 +50,8 @@ export default {
           TSImportType: (node) => check(node.source ?? node.argument?.literal ?? node.argument),
           TSImportEqualsDeclaration: (node) => check(node.moduleReference?.expression),
           CallExpression(node) {
-            if (node.callee.type === "Identifier" && node.callee.name === "require") check(node.arguments[0]);
+            if (node.callee.type === "Identifier" && node.callee.name === "require")
+              check(node.arguments[0]);
             if (
               node.callee.type === "MemberExpression" &&
               node.callee.object.type === "MetaProperty" &&

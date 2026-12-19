@@ -9,4 +9,6 @@ assert.ok(stored, "default exam bank missing");
 ExamBankSchema.parse(stored.bank);
 assert.ok(stored.bank.concepts.length > 0);
 assert.ok(stored.bank.scenarios.length > 0);
-console.log(`Verified DB bank: ${stored.bank.concepts.length} concepts, ${stored.bank.scenarios.length} scenarios`);
+console.log(
+  `Verified DB bank: ${stored.bank.concepts.length} concepts, ${stored.bank.scenarios.length} scenarios`,
+);

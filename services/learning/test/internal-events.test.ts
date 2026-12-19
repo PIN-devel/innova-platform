@@ -17,15 +17,27 @@ const internalToken = "test-internal-event-token";
 const userId = "00000000-0000-4000-8000-000000000101";
 
 const emptyCurriculum: CurriculumReadRepository = {
-  async subjects() { return []; },
-  async subject() { return undefined; },
-  async chapters() { return []; },
-  async chapter() { return undefined; },
-  async questions() { return []; },
+  async subjects() {
+    return [];
+  },
+  async subject() {
+    return undefined;
+  },
+  async chapters() {
+    return [];
+  },
+  async chapter() {
+    return undefined;
+  },
+  async questions() {
+    return [];
+  },
 };
 
 const emptyExams: ExamRepository = {
-  async find() { return undefined; },
+  async find() {
+    return undefined;
+  },
   async create() {
     throw new Error("unused");
   },

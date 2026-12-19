@@ -9,7 +9,11 @@ export const SHUTDOWN_TIMEOUT_MS = 10_000;
  * - Handles SIGTERM and SIGINT signals with a timeout.
  * - Flushes logger before exit.
  */
-export function registerShutdown(app: FastifyInstance, logger: Logger, timeoutMs = SHUTDOWN_TIMEOUT_MS) {
+export function registerShutdown(
+  app: FastifyInstance,
+  logger: Logger,
+  timeoutMs = SHUTDOWN_TIMEOUT_MS,
+) {
   let closing = false;
   app.addHook("onSend", async (request, reply, payload) => {
     // Requests already running at shutdown must not leave a keep-alive socket behind.
@@ -22,7 +26,10 @@ export function registerShutdown(app: FastifyInstance, logger: Logger, timeoutMs
     const startedAt = Date.now();
     logger.info({ event: "server.shutdown.started", signal }, "server shutdown started");
     const timer = setTimeout(() => {
-      logger.error({ event: "server.shutdown.timeout", signal, durationMs: Date.now() - startedAt }, "server shutdown timed out");
+      logger.error(
+        { event: "server.shutdown.timeout", signal, durationMs: Date.now() - startedAt },
+        "server shutdown timed out",
+      );
       process.exit(1);
     }, timeoutMs);
 
@@ -33,13 +40,22 @@ export function registerShutdown(app: FastifyInstance, logger: Logger, timeoutMs
       });
     };
 
-    void app.close().then(() => {
-      logger.info({ event: "server.shutdown.completed", signal, durationMs: Date.now() - startedAt }, "server shutdown completed");
-      finish(0);
-    }, () => {
-      logger.error({ event: "server.shutdown.failed", signal, durationMs: Date.now() - startedAt }, "server shutdown failed");
-      finish(1);
-    });
+    void app.close().then(
+      () => {
+        logger.info(
+          { event: "server.shutdown.completed", signal, durationMs: Date.now() - startedAt },
+          "server shutdown completed",
+        );
+        finish(0);
+      },
+      () => {
+        logger.error(
+          { event: "server.shutdown.failed", signal, durationMs: Date.now() - startedAt },
+          "server shutdown failed",
+        );
+        finish(1);
+      },
+    );
   };
 
   process.on("SIGTERM", shutdown);

@@ -7,17 +7,22 @@ import {
   getPostAuthPath,
 } from "../../src/features/auth/route-access.ts";
 
-const memberPending = { id: "1", email: "pending@example.com", approvalStatus: "pending", role: "member" };
+const memberPending = {
+  id: "1",
+  email: "pending@example.com",
+  approvalStatus: "pending",
+  role: "member",
+};
 const memberApproved = { ...memberPending, approvalStatus: "approved" };
 const adminPending = { ...memberPending, role: "admin" };
 const memberRejected = { ...memberPending, approvalStatus: "rejected" };
 
-test('post-auth finance destinations preserve the review month and still enforce approval', () => {
-  for (const page of ['review', 'analysis', 'spending', 'schedule', 'import', 'security']) {
+test("post-auth finance destinations preserve the review month and still enforce approval", () => {
+  for (const page of ["review", "analysis", "spending", "schedule", "import", "security"]) {
     const destination = `/motifin/${page}?month=2026-02`;
     assert.equal(getPostAuthPath(memberApproved, destination), destination);
-    assert.equal(getPostAuthPath(memberPending, destination), '/approval-pending');
-    assert.equal(getPostAuthPath(memberRejected, destination), '/signup-rejected');
+    assert.equal(getPostAuthPath(memberPending, destination), "/approval-pending");
+    assert.equal(getPostAuthPath(memberRejected, destination), "/signup-rejected");
   }
 });
 

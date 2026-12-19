@@ -23,7 +23,15 @@ export function MotifinContentLayout({ children }: { children?: ReactNode }) {
       <div className="mf-frame">
         <nav className="mf-bottom-nav" aria-label="MOTIFIN 주요 탐색">
           {tabs.map(({ path, label, Icon }) => (
-            <NavLink key={path} to={`/motifin/${path}?month=${month}`} className={({ isActive }) => isActive || (path === "analysis" && location.pathname === "/motifin/spending") ? "mf-tab is-active" : "mf-tab"}>
+            <NavLink
+              key={path}
+              to={`/motifin/${path}?month=${month}`}
+              className={({ isActive }) =>
+                isActive || (path === "analysis" && location.pathname === "/motifin/spending")
+                  ? "mf-tab is-active"
+                  : "mf-tab"
+              }
+            >
               <Icon size={21} aria-hidden="true" />
               <span>{label}</span>
             </NavLink>

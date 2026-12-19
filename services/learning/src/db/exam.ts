@@ -10,7 +10,9 @@ const DEFAULT_EXAM_BANK_CACHE_TTL_MS = 300_000;
 
 export function resolveExamBankCacheTtlMs(configuredTtlMs?: number): number {
   if (configuredTtlMs !== undefined) {
-    return Number.isFinite(configuredTtlMs) && configuredTtlMs >= 0 ? configuredTtlMs : DEFAULT_EXAM_BANK_CACHE_TTL_MS;
+    return Number.isFinite(configuredTtlMs) && configuredTtlMs >= 0
+      ? configuredTtlMs
+      : DEFAULT_EXAM_BANK_CACHE_TTL_MS;
   }
   const raw = process.env.EXAM_BANK_CACHE_TTL_MS;
   if (raw === undefined || raw.trim() === "") return DEFAULT_EXAM_BANK_CACHE_TTL_MS;
@@ -33,8 +35,16 @@ export function createExamRepository(db: ReturnType<typeof createDatabase>): Exa
       const [row] = await db.select().from(examBanks).where(eq(examBanks.id, id));
       if (!row) return undefined;
       const [concepts, scenarios] = await Promise.all([
-        db.select({ content: examConcepts.content }).from(examConcepts).where(eq(examConcepts.bankId, id)).orderBy(examConcepts.id),
-        db.select({ content: examScenarios.content }).from(examScenarios).where(eq(examScenarios.bankId, id)).orderBy(examScenarios.id),
+        db
+          .select({ content: examConcepts.content })
+          .from(examConcepts)
+          .where(eq(examConcepts.bankId, id))
+          .orderBy(examConcepts.id),
+        db
+          .select({ content: examScenarios.content })
+          .from(examScenarios)
+          .where(eq(examScenarios.bankId, id))
+          .orderBy(examScenarios.id),
       ]);
       return {
         id,
@@ -51,9 +61,10 @@ export function createExamRepository(db: ReturnType<typeof createDatabase>): Exa
     },
     async create(bank, options) {
       const id = randomUUID();
-      const replaceId = options?.replaceBankId && options.replaceBankId !== DEFAULT_EXAM_BANK_ID
-        ? options.replaceBankId
-        : null;
+      const replaceId =
+        options?.replaceBankId && options.replaceBankId !== DEFAULT_EXAM_BANK_ID
+          ? options.replaceBankId
+          : null;
       const conceptRows = bank.concepts.map((concept) => ({
         id: concept.id,
         chapter: concept.chapter,
@@ -141,7 +152,9 @@ export function createCachedExamRepository(
         if (options?.replaceBankId && options.replaceBankId !== DEFAULT_EXAM_BANK_ID) {
           await cacheStore.del(examBankCacheKey(options.replaceBankId)).catch(() => undefined);
         }
-        await cacheStore.set(examBankCacheKey(created.id), created, effectiveTtlMs).catch(() => undefined);
+        await cacheStore
+          .set(examBankCacheKey(created.id), created, effectiveTtlMs)
+          .catch(() => undefined);
       }
       return created;
     },

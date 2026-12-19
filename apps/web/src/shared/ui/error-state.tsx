@@ -1,9 +1,5 @@
 import type { ReactNode } from "react";
-import {
-  Alert,
-  AlertDescription,
-  AlertTitle,
-} from "@/shared/ui/alert";
+import { Alert, AlertDescription, AlertTitle } from "@/shared/ui/alert";
 import { Card, CardContent, CardHeader, CardTitle } from "@/shared/ui/card";
 
 function ErrorState({

@@ -116,10 +116,7 @@ test("access control gates /api/ai/chat/stream", async (t) => {
 
   // 4. Cross-site request blocked unless origin is explicitly allowed (CSRF defense)
   const adminToken = app.jwt.sign({ sub: adminUser.id });
-  for (const extraHeaders of [
-    {},
-    { origin: "https://evil.invalid" },
-  ] as Record<string, string>[]) {
+  for (const extraHeaders of [{}, { origin: "https://evil.invalid" }] as Record<string, string>[]) {
     const crossSiteRes = await app.inject({
       method: "POST",
       url: "/api/ai/chat/stream",
@@ -769,10 +766,16 @@ test("buildApp configures DistributedExaoneRateGate lock TTL above streamTimeout
     cacheStore: createInMemoryCacheStore(),
     streamTimeoutMs: 120_000,
     fetchImpl: async () =>
-      new Response(createMockSseStream(['data: {"choices":[{"delta":{"content":"hi"}}]}\n\n', "data: [DONE]\n\n"]), {
-        status: 200,
-        headers: { "content-type": "text/event-stream" },
-      }),
+      new Response(
+        createMockSseStream([
+          'data: {"choices":[{"delta":{"content":"hi"}}]}\n\n',
+          "data: [DONE]\n\n",
+        ]),
+        {
+          status: 200,
+          headers: { "content-type": "text/event-stream" },
+        },
+      ),
   });
   t.after(() => app.close());
   await app.ready();

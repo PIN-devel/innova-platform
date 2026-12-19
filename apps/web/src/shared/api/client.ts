@@ -1,4 +1,8 @@
-import { apiErrorResponseSchema, type ApiErrorCode, type ValidationErrorDetail } from "@innova/contracts";
+import {
+  apiErrorResponseSchema,
+  type ApiErrorCode,
+  type ValidationErrorDetail,
+} from "@innova/contracts";
 
 export class ApiError extends Error {
   readonly status: number;
@@ -7,12 +11,7 @@ export class ApiError extends Error {
   readonly details?: ValidationErrorDetail[];
   readonly requestId?: string;
 
-  constructor(
-    message: string,
-    status: number,
-    data: unknown,
-    requestId?: string,
-  ) {
+  constructor(message: string, status: number, data: unknown, requestId?: string) {
     super(message);
     this.name = "ApiError";
     this.status = status;
@@ -30,9 +29,18 @@ export function resolveApiUrl(path: string): string {
   return `${apiBaseUrl}${path.startsWith("/") ? path : `/${path}`}`;
 }
 
-async function request<T>(path: string, init: RequestInit = {}, format: "json" | "blob" = "json"): Promise<T> {
+async function request<T>(
+  path: string,
+  init: RequestInit = {},
+  format: "json" | "blob" = "json",
+): Promise<T> {
   const headers = new Headers(init.headers);
-  headers.set("Accept", format === "blob" ? "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" : "application/json");
+  headers.set(
+    "Accept",
+    format === "blob"
+      ? "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
+      : "application/json",
+  );
   if (init.body !== undefined && !headers.has("Content-Type")) {
     headers.set("Content-Type", "application/json");
   }
@@ -46,7 +54,7 @@ async function request<T>(path: string, init: RequestInit = {}, format: "json" |
     return undefined as T;
   }
 
-  if(response.ok && format === "blob") return await response.blob() as T;
+  if (response.ok && format === "blob") return (await response.blob()) as T;
   const contentType = response.headers.get("content-type");
   const requestId = response.headers.get("X-Request-Id") ?? undefined;
   const rawText = await response.text();
@@ -64,7 +72,8 @@ async function request<T>(path: string, init: RequestInit = {}, format: "json" |
   if (!response.ok) {
     const parsedError = apiErrorResponseSchema.safeParse(data);
     const payloadMessage = parsedError.success ? parsedError.data.error.message : undefined;
-    const message = payloadMessage ||
+    const message =
+      payloadMessage ||
       (typeof data === "string" && data) ||
       `Request failed with status ${response.status}`;
     throw new ApiError(message, response.status, data, requestId);
@@ -78,15 +87,18 @@ async function request<T>(path: string, init: RequestInit = {}, format: "json" |
 }
 
 function withBody<T>(method: "POST" | "PUT" | "PATCH", body: unknown, init: RequestInit = {}) {
-  return (path: string) =>
-    request<T>(path, { ...init, method, body: JSON.stringify(body) });
+  return (path: string) => request<T>(path, { ...init, method, body: JSON.stringify(body) });
 }
 
 export const apiClient = {
-  download: (path: string, body: unknown, init?: RequestInit) => request<Blob>(path, {...init, method:"POST", body:JSON.stringify(body)}, "blob"),
+  download: (path: string, body: unknown, init?: RequestInit) =>
+    request<Blob>(path, { ...init, method: "POST", body: JSON.stringify(body) }, "blob"),
   get: <T>(path: string, init?: RequestInit) => request<T>(path, init),
-  post: <T>(path: string, body: unknown, init?: RequestInit) => withBody<T>("POST", body, init)(path),
+  post: <T>(path: string, body: unknown, init?: RequestInit) =>
+    withBody<T>("POST", body, init)(path),
   put: <T>(path: string, body: unknown, init?: RequestInit) => withBody<T>("PUT", body, init)(path),
-  patch: <T>(path: string, body: unknown, init?: RequestInit) => withBody<T>("PATCH", body, init)(path),
-  delete: <T = void>(path: string, init?: RequestInit) => request<T>(path, { ...init, method: "DELETE" }),
+  patch: <T>(path: string, body: unknown, init?: RequestInit) =>
+    withBody<T>("PATCH", body, init)(path),
+  delete: <T = void>(path: string, init?: RequestInit) =>
+    request<T>(path, { ...init, method: "DELETE" }),
 };

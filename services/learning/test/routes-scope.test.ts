@@ -41,15 +41,27 @@ test("routes-scope: mounts exam & curriculum, enforces approval guard, and isola
       }
       return undefined;
     },
-    async create() { throw new Error("not implemented"); },
+    async create() {
+      throw new Error("not implemented");
+    },
   };
 
   const mockCurriculumRepo: CurriculumReadRepository = {
-    async subjects() { return []; },
-    async subject() { return undefined; },
-    async chapters() { return []; },
-    async chapter() { return undefined; },
-    async questions() { return []; },
+    async subjects() {
+      return [];
+    },
+    async subject() {
+      return undefined;
+    },
+    async chapters() {
+      return [];
+    },
+    async chapter() {
+      return undefined;
+    },
+    async questions() {
+      return [];
+    },
   };
 
   const app = buildApp({
@@ -98,11 +110,19 @@ test("routes-scope: mounts exam & curriculum, enforces approval guard, and isola
 
   // Approved user can access learning endpoints
   approvalStatus = "approved";
-  const examOk = await app.inject({ method: "GET", url: "/api/exam/banks/default", headers: authHeader });
+  const examOk = await app.inject({
+    method: "GET",
+    url: "/api/exam/banks/default",
+    headers: authHeader,
+  });
   assert.equal(examOk.statusCode, 200);
   assert.equal(examOk.json().id, "aws-sap");
 
-  const currOk = await app.inject({ method: "GET", url: "/api/curriculum/subjects", headers: authHeader });
+  const currOk = await app.inject({
+    method: "GET",
+    url: "/api/curriculum/subjects",
+    headers: authHeader,
+  });
   assert.equal(currOk.statusCode, 200);
   assert.deepEqual(currOk.json(), { subjects: [] });
 

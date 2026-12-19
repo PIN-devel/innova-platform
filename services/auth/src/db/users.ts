@@ -24,7 +24,13 @@ export interface UserRepository {
   rejectPending(id: string): Promise<UserRecord | undefined>;
 }
 
-const columns = { id: users.id, email: users.email, passwordHash: users.passwordHash, approvalStatus: users.approvalStatus, role: users.role };
+const columns = {
+  id: users.id,
+  email: users.email,
+  passwordHash: users.passwordHash,
+  approvalStatus: users.approvalStatus,
+  role: users.role,
+};
 
 /**
  * Single source of truth user repository for `innova_auth`.
@@ -40,7 +46,15 @@ export function createUserRepository(db: Database): UserRepository {
       return user;
     },
     async create(email, passwordHash) {
-      const [user] = await db.insert(users).values({ id: randomUUID(), email, passwordHash, approvalStatus: "pending", role: "member" })
+      const [user] = await db
+        .insert(users)
+        .values({
+          id: randomUUID(),
+          email,
+          passwordHash,
+          approvalStatus: "pending",
+          role: "member",
+        })
         .onConflictDoNothing({ target: users.email })
         .returning(columns);
       return user;
@@ -49,21 +63,24 @@ export function createUserRepository(db: Database): UserRepository {
       const safeLimit = Number.isFinite(limit)
         ? Math.min(Math.max(1, Math.trunc(limit)), MAX_PENDING_USERS_LIMIT)
         : DEFAULT_PENDING_USERS_LIMIT;
-      return db.select({ id: users.id, email: users.email, approvalStatus: users.approvalStatus })
+      return db
+        .select({ id: users.id, email: users.email, approvalStatus: users.approvalStatus })
         .from(users)
         .where(eq(users.approvalStatus, "pending"))
         .orderBy(asc(users.createdAt))
         .limit(safeLimit);
     },
     async approvePending(id) {
-      const [user] = await db.update(users)
+      const [user] = await db
+        .update(users)
         .set({ approvalStatus: "approved", updatedAt: new Date() })
         .where(and(eq(users.id, id), eq(users.approvalStatus, "pending")))
         .returning(columns);
       return user;
     },
     async rejectPending(id) {
-      const [user] = await db.update(users)
+      const [user] = await db
+        .update(users)
         .set({ approvalStatus: "rejected", updatedAt: new Date() })
         .where(and(eq(users.id, id), eq(users.approvalStatus, "pending")))
         .returning(columns);

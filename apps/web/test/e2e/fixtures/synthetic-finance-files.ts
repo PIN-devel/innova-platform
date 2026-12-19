@@ -15,10 +15,8 @@ const TEST_RESULTS_DIR = path.join(WEB_ROOT_DIR, "test-results");
 const PLAYWRIGHT_REPORT_DIR = path.join(WEB_ROOT_DIR, "playwright-report");
 
 const PDF_PADDING = Uint8Array.from([
-  0x28, 0xbf, 0x4e, 0x5e, 0x4e, 0x75, 0x8a, 0x41,
-  0x64, 0x00, 0x4e, 0x56, 0xff, 0xfa, 0x01, 0x08,
-  0x2e, 0x2e, 0x00, 0xb6, 0xd0, 0x68, 0x3e, 0x80,
-  0x2f, 0x0c, 0xa9, 0xfe, 0x64, 0x53, 0x69, 0x7a,
+  0x28, 0xbf, 0x4e, 0x5e, 0x4e, 0x75, 0x8a, 0x41, 0x64, 0x00, 0x4e, 0x56, 0xff, 0xfa, 0x01, 0x08,
+  0x2e, 0x2e, 0x00, 0xb6, 0xd0, 0x68, 0x3e, 0x80, 0x2f, 0x0c, 0xa9, 0xfe, 0x64, 0x53, 0x69, 0x7a,
 ]);
 
 export type SyntheticFixturePaths = {
@@ -282,7 +280,16 @@ export function buildSyntheticBankPdf(options?: { password?: string }): Uint8Arr
 
   const rows = [
     ["2026.01.10 09:00:00", "급여", "합성고용주", "0", "3000000", "4000000", "", "합성지점"],
-    ["2026.01.15 10:00:00", "KB국민카드", "합성카드결제", "1000000", "0", "3000000", "", "합성지점"],
+    [
+      "2026.01.15 10:00:00",
+      "KB국민카드",
+      "합성카드결제",
+      "1000000",
+      "0",
+      "3000000",
+      "",
+      "합성지점",
+    ],
     ["2026.01.20 14:30:00", "타계좌 이체", "합성수취인", "500000", "0", "2500000", "", "합성지점"],
   ];
 
@@ -314,7 +321,10 @@ export function buildSyntheticBankPdf(options?: { password?: string }): Uint8Arr
 
   const encryptPdfString = (objNum: number, text: string): string => {
     if (!encryption) return `(${text})`;
-    const encrypted = rc4(objectRc4Key(encryption.encryptionKey, objNum), new TextEncoder().encode(text));
+    const encrypted = rc4(
+      objectRc4Key(encryption.encryptionKey, objNum),
+      new TextEncoder().encode(text),
+    );
     return `<${toHex(encrypted).toUpperCase()}>`;
   };
 

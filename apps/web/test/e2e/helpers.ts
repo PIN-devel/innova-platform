@@ -9,9 +9,7 @@ export function getTestCredentials(): { email: string; password: string } {
   const email = process.env.E2E_USER_EMAIL?.trim();
   const password = process.env.E2E_USER_PASSWORD;
   if (!email || !password) {
-    throw new Error(
-      "E2E_USER_EMAIL and E2E_USER_PASSWORD are required when E2E_BASE_URL is set.",
-    );
+    throw new Error("E2E_USER_EMAIL and E2E_USER_PASSWORD are required when E2E_BASE_URL is set.");
   }
   return { email, password };
 }
