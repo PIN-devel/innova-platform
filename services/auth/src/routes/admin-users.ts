@@ -1,4 +1,9 @@
-import { adminApprovalResponseSchema, adminRejectionResponseSchema, pendingUsersResponseSchema, type DomainEventEnvelope } from "@innova/contracts";
+import {
+  adminApprovalResponseSchema,
+  adminRejectionResponseSchema,
+  pendingUsersResponseSchema,
+  type DomainEventEnvelope,
+} from "@innova/contracts";
 import { randomUUID } from "node:crypto";
 import type { FastifyBaseLogger, FastifyPluginAsync, FastifyReply, FastifyRequest } from "fastify";
 import {
@@ -43,7 +48,12 @@ async function publishUserStatusChanged(
     await eventPublisher.publish(event);
   } catch (error) {
     logger.error(
-      { event: "auth.user.status_changed_publish_failed", userId: user.id, eventId: event.eventId, err: error },
+      {
+        event: "auth.user.status_changed_publish_failed",
+        userId: user.id,
+        eventId: event.eventId,
+        err: error,
+      },
       "Failed to publish user status change event",
     );
   }
@@ -84,7 +94,7 @@ export const adminUserRoutes: FastifyPluginAsync<{
   app.post<{ Params: { id: string } }>("/users/:id/approve", async (request) => {
     return runWithUserLock(request.params.id, async () => {
       const approved = await users.approvePending(request.params.id);
-      const user = approved ?? await users.findById(request.params.id);
+      const user = approved ?? (await users.findById(request.params.id));
       if (!user) throw new AppError(404, "NOT_FOUND", "User not found");
       if (user.approvalStatus !== "approved") {
         throw new AppError(409, "BUSINESS_RULE_VIOLATION", "Only pending users can be approved");
@@ -96,7 +106,12 @@ export const adminUserRoutes: FastifyPluginAsync<{
       }
 
       return adminApprovalResponseSchema.parse({
-        user: { id: user.id, email: user.email, approvalStatus: user.approvalStatus, role: user.role },
+        user: {
+          id: user.id,
+          email: user.email,
+          approvalStatus: user.approvalStatus,
+          role: user.role,
+        },
       });
     });
   });
@@ -113,7 +128,12 @@ export const adminUserRoutes: FastifyPluginAsync<{
       await publishUserStatusChanged(eventPublisher, rejected, "pending", request.log);
 
       return adminRejectionResponseSchema.parse({
-        user: { id: rejected.id, email: rejected.email, approvalStatus: rejected.approvalStatus, role: rejected.role },
+        user: {
+          id: rejected.id,
+          email: rejected.email,
+          approvalStatus: rejected.approvalStatus,
+          role: rejected.role,
+        },
       });
     });
   });

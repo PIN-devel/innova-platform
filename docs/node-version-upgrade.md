@@ -44,6 +44,7 @@
    pnpm typecheck
    pnpm test
    pnpm lint
+   pnpm format:check
    ```
 3. **메이저 업데이트 또는 베이스 이미지 OS 변경 시 추가 검증**
    - `pnpm build` 전체 빌드

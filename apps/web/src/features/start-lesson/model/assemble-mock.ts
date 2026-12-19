@@ -14,10 +14,7 @@ function sessionId(): string {
   return `s-${Date.now()}-${Math.floor(Math.random() * 900 + 100)}`;
 }
 
-export function assembleMock(
-  bank: BankFile,
-  size: 10 | 40,
-): LessonSession | null {
+export function assembleMock(bank: BankFile, size: 10 | 40): LessonSession | null {
   const scenarioCount = size === 10 ? 2 : 8;
   const shortCount = size === 10 ? 1 : 4;
   const pairCount = size === 10 ? 1 : 2;
@@ -32,7 +29,9 @@ export function assembleMock(
     used.add(s.id);
   }
 
-  const shorts = shuffle(bank.concepts).filter((n) => !used.has(n.id)).slice(0, shortCount);
+  const shorts = shuffle(bank.concepts)
+    .filter((n) => !used.has(n.id))
+    .slice(0, shortCount);
   for (const n of shorts) {
     exercises.push(makeShort(n));
     used.add(n.id);
@@ -49,9 +48,7 @@ export function assembleMock(
     pairsMade += 1;
   }
 
-  const oxNotes = shuffle(bank.concepts).filter(
-    (n) => !used.has(n.id) && n.trap !== undefined,
-  );
+  const oxNotes = shuffle(bank.concepts).filter((n) => !used.has(n.id) && n.trap !== undefined);
   let oxMade = 0;
   for (const n of oxNotes) {
     if (oxMade >= oxCount) break;

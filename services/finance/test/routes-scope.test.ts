@@ -28,7 +28,13 @@ test("non-finance domain routes are NOT mounted in finance service and return 40
   t.after(() => app.close());
   await app.ready();
 
-  for (const url of ["/api/auth/me", "/api/admin/users/pending", "/api/exam/banks/default", "/api/curriculum/subjects", "/api/unknown"]) {
+  for (const url of [
+    "/api/auth/me",
+    "/api/admin/users/pending",
+    "/api/exam/banks/default",
+    "/api/curriculum/subjects",
+    "/api/unknown",
+  ]) {
     const res = await app.inject({ method: "GET", url });
     assert.equal(res.statusCode, 404);
     assert.equal(res.json().error.code, "NOT_FOUND");
@@ -40,7 +46,13 @@ test("finance routes require an authenticated, approved session", async (t) => {
     logger: false,
     userLookup,
     jwtSecret,
-    financeRawRepository: { list: async () => [], find: async () => undefined, import: async () => { throw new Error("unused"); } },
+    financeRawRepository: {
+      list: async () => [],
+      find: async () => undefined,
+      import: async () => {
+        throw new Error("unused");
+      },
+    },
   });
   t.after(() => app.close());
   await app.ready();
@@ -50,7 +62,12 @@ test("finance routes require an authenticated, approved session", async (t) => {
 });
 
 test("createUserLookup resolves user status and step-up password verification via Auth service HTTP API without direct auth DB access", async () => {
-  const calls: Array<{ url: string; method: string; headers: Record<string, string>; body?: string }> = [];
+  const calls: Array<{
+    url: string;
+    method: string;
+    headers: Record<string, string>;
+    body?: string;
+  }> = [];
   const lookup = createUserLookup({
     authServiceUrl: "https://auth.example.invalid/",
     cookieName: "innova_auth",
@@ -66,21 +83,34 @@ test("createUserLookup resolves user status and step-up password verification vi
         if (headers.cookie === "innova_auth=signed-user-1") {
           return new Response(
             JSON.stringify({
-              user: { id: "user-1", email: "user1@example.invalid", approvalStatus: "approved", role: "member" },
+              user: {
+                id: "user-1",
+                email: "user1@example.invalid",
+                approvalStatus: "approved",
+                role: "member",
+              },
             }),
             { status: 200, headers: { "content-type": "application/json" } },
           );
         }
-        return new Response(JSON.stringify({ error: { code: "UNAUTHENTICATED" } }), { status: 401 });
+        return new Response(JSON.stringify({ error: { code: "UNAUTHENTICATED" } }), {
+          status: 401,
+        });
       }
 
       if (url === "https://auth.example.invalid/api/auth/login") {
         const parsed = JSON.parse(body ?? "{}") as { email?: string; password?: string };
-        const ok = parsed.email === "user1@example.invalid" && parsed.password === "correct-password";
-        return new Response(JSON.stringify(ok ? { user: { id: "user-1" } } : { error: { code: "INVALID_CREDENTIALS" } }), {
-          status: ok ? 200 : 401,
-          headers: { "content-type": "application/json" },
-        });
+        const ok =
+          parsed.email === "user1@example.invalid" && parsed.password === "correct-password";
+        return new Response(
+          JSON.stringify(
+            ok ? { user: { id: "user-1" } } : { error: { code: "INVALID_CREDENTIALS" } },
+          ),
+          {
+            status: ok ? 200 : 401,
+            headers: { "content-type": "application/json" },
+          },
+        );
       }
 
       return new Response(null, { status: 404 });
@@ -103,7 +133,10 @@ test("createUserLookup resolves user status and step-up password verification vi
 test("createUserLookup attaches cached GCP OIDC ID token to both /api/auth/me and /api/auth/login when enableIamAuth is true", async () => {
   const header = Buffer.from(JSON.stringify({ alg: "RS256", typ: "JWT" })).toString("base64url");
   const payload = Buffer.from(
-    JSON.stringify({ exp: Math.floor(Date.now() / 1000) + 600, aud: "https://auth.example.run.app" }),
+    JSON.stringify({
+      exp: Math.floor(Date.now() / 1000) + 600,
+      aud: "https://auth.example.run.app",
+    }),
   ).toString("base64url");
   const oidcJwt = `${header}.${payload}.sig`;
   const calls: Array<{ url: string; method: string; headers: Record<string, string> }> = [];
@@ -125,7 +158,12 @@ test("createUserLookup attaches cached GCP OIDC ID token to both /api/auth/me an
       if (url === "https://auth.example.run.app/api/auth/me") {
         return new Response(
           JSON.stringify({
-            user: { id: "user-1", email: "user1@example.invalid", approvalStatus: "approved", role: "member" },
+            user: {
+              id: "user-1",
+              email: "user1@example.invalid",
+              approvalStatus: "approved",
+              role: "member",
+            },
           }),
           { status: 200, headers: { "content-type": "application/json" } },
         );

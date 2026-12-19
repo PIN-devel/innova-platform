@@ -1,5 +1,10 @@
 import { expect, test } from "@playwright/test";
-import { attachConsoleMonitor, isExternalTarget, loginAsTestUser, waitForAppReady } from "./helpers.ts";
+import {
+  attachConsoleMonitor,
+  isExternalTarget,
+  loginAsTestUser,
+  waitForAppReady,
+} from "./helpers.ts";
 
 test("404 and 403 routes render real Links without nativeButton warnings or console errors", async ({
   context,
@@ -30,7 +35,11 @@ test("404 and 403 routes render real Links without nativeButton warnings or cons
   await homeLink.focus();
   await page.keyboard.press("Enter");
   await expect(page).toHaveURL((url) => url.pathname === "/");
-  await expect(page.getByRole("heading", { name: "Innova Platform" }).or(page.getByRole("link", { name: "Innova Platform" }))).toBeVisible();
+  await expect(
+    page
+      .getByRole("heading", { name: "Innova Platform" })
+      .or(page.getByRole("link", { name: "Innova Platform" })),
+  ).toBeVisible();
 
   unauthMonitor.assertClean({ allowUnauthorizedOnUrls: ["/api/auth/me"] });
 

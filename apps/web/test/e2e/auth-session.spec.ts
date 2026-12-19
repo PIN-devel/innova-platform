@@ -13,7 +13,9 @@ test("protected route redirects to login, preserves returnTo, and clears session
   await waitForAppReady(page);
 
   await expect(page).toHaveURL(
-    new RegExp(`/login\\?returnTo=${encodeURIComponent(protectedPath).replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}`),
+    new RegExp(
+      `/login\\?returnTo=${encodeURIComponent(protectedPath).replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}`,
+    ),
   );
   await expect(page.getByText("계정에 로그인해 학습을 이어가세요.")).toBeVisible();
 
@@ -31,7 +33,10 @@ test("protected route redirects to login, preserves returnTo, and clears session
   await page.getByRole("button", { name: "로그아웃" }).click();
   await expect(page.getByRole("link", { name: "로그인" })).toBeVisible();
 
-  await page.getByRole("navigation", { name: "주요 탐색" }).getByRole("link", { name: "MOTIFIN" }).click();
+  await page
+    .getByRole("navigation", { name: "주요 탐색" })
+    .getByRole("link", { name: "MOTIFIN" })
+    .click();
   await expect(page).toHaveURL(/\/login\?returnTo=%2Fmotifin%2Freview/);
 
   monitor.assertClean({

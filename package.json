@@ -1,7 +1,6 @@
 {
   "name": "innova-platform",
   "private": true,
-  "packageManager": "pnpm@12.23.0",
   "scripts": {
     "build:shared": "pnpm --filter @innova/contracts build && pnpm --filter @innova/auth-kit build",
     "dev": "pnpm dev:web",
@@ -16,9 +15,13 @@
     "typecheck": "pnpm build:shared && pnpm -r --filter './apps/**' --filter './services/**' --filter @innova/auth-kit --filter @innova/contracts typecheck",
     "test": "pnpm build:shared && pnpm -r --filter './apps/**' --filter './services/**' --filter @innova/auth-kit test",
     "test:e2e": "pnpm --filter @innova/contracts build && pnpm --filter @innova/web test:e2e",
-    "lint": "pnpm -r lint"
+    "lint": "pnpm -r lint",
+    "format": "oxfmt .",
+    "format:check": "oxfmt --check ."
   },
   "devDependencies": {
+    "oxfmt": "^0.83.0",
     "oxlint": "^1.81.0"
-  }
+  },
+  "packageManager": "pnpm@12.23.0"
 }

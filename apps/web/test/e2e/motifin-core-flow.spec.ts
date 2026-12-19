@@ -47,7 +47,10 @@ test("MOTIFIN core flow: encrypted PDF/XLSX import, review, spending classificat
 
   // Drill down from review evidence to spending classification
   await page.locator("summary", { hasText: /카드·수기 소비 근거/ }).click();
-  await page.getByRole("link", { name: /합성커피/ }).first().click();
+  await page
+    .getByRole("link", { name: /합성커피/ })
+    .first()
+    .click();
   await expect(page).toHaveURL(new RegExp(`/motifin/spending\\?.*month=${SYNTHETIC_MONTH}`));
 
   // Close initial event sheet to create a custom category first

@@ -3,14 +3,14 @@ import { test } from "node:test";
 import { createServer } from "vite";
 
 test("mock timing accumulates per-exercise elapsed ms across previous, next, dot jumps, and finish", async (t) => {
-  const vite = await createServer({ server: { middlewareMode: true, hmr: false, ws: false }, appType: "custom" });
+  const vite = await createServer({
+    server: { middlewareMode: true, hmr: false, ws: false },
+    appType: "custom",
+  });
   t.after(() => vite.close());
 
-  const {
-    createMockTimingState,
-    switchMockExercise,
-    recordCurrentItemElapsed,
-  } = await vite.ssrLoadModule("/src/pages/exam/mock-timing.ts");
+  const { createMockTimingState, switchMockExercise, recordCurrentItemElapsed } =
+    await vite.ssrLoadModule("/src/pages/exam/mock-timing.ts");
 
   let state = createMockTimingState("ex-1", 1_000);
   // Spend 1500ms on ex-1, then click Next -> ex-2

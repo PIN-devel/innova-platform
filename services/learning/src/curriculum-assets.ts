@@ -2,7 +2,9 @@ import { readFile, realpath } from "node:fs/promises";
 import { resolve, sep, extname } from "node:path";
 import { AppError } from "@innova/auth-kit";
 
-export type CurriculumAssetReader = (key: string) => Promise<{ bytes: Buffer; contentType: string } | undefined>;
+export type CurriculumAssetReader = (
+  key: string,
+) => Promise<{ bytes: Buffer; contentType: string } | undefined>;
 const types: Record<string, string> = {
   ".png": "image/png",
   ".jpg": "image/jpeg",
@@ -12,13 +14,19 @@ const types: Record<string, string> = {
 };
 
 function assetContentType(key: string): string | undefined {
-  if (!/^[a-zA-Z0-9][a-zA-Z0-9/_.-]*$/.test(key) || key.split("/").some((p) => !p || p === "." || p === "..")) return undefined;
+  if (
+    !/^[a-zA-Z0-9][a-zA-Z0-9/_.-]*$/.test(key) ||
+    key.split("/").some((p) => !p || p === "." || p === "..")
+  )
+    return undefined;
   return types[extname(key).toLowerCase()];
 }
 
 // Only a block's validated assetKey is passed here, never a client file path.
 // Missing runtime assets remain unavailable; no public fallback or upload.
-export function createCurriculumAssetReader(root = process.env.CURRICULUM_ASSET_ROOT): CurriculumAssetReader {
+export function createCurriculumAssetReader(
+  root = process.env.CURRICULUM_ASSET_ROOT,
+): CurriculumAssetReader {
   return async (key) => {
     if (!root) return undefined;
     const contentType = assetContentType(key);
@@ -38,7 +46,8 @@ export function createCurriculumAssetReader(root = process.env.CURRICULUM_ASSET_
 export type GcsFetch = typeof fetch;
 export type GcsTokenProvider = () => Promise<string | undefined>;
 
-const METADATA_TOKEN_URL = "http://metadata.google.internal/computeMetadata/v1/instance/service-accounts/default/token";
+const METADATA_TOKEN_URL =
+  "http://metadata.google.internal/computeMetadata/v1/instance/service-accounts/default/token";
 const TOKEN_EXPIRY_SAFETY_MS = 60_000;
 const METADATA_TIMEOUT_MS = 2_000;
 const GCS_FETCH_TIMEOUT_MS = 10_000;
@@ -99,7 +108,9 @@ export function createGcsCurriculumAssetReader({
   tokenProvider,
   fetchFn = fetch,
 }: GcsAssetReaderOptions = {}): CurriculumAssetReader {
-  const effectiveTokenProvider = token ? undefined : (tokenProvider ?? createMetadataTokenProvider({ fetchFn }));
+  const effectiveTokenProvider = token
+    ? undefined
+    : (tokenProvider ?? createMetadataTokenProvider({ fetchFn }));
 
   return async (key) => {
     const contentType = assetContentType(key);
@@ -108,7 +119,8 @@ export function createGcsCurriculumAssetReader({
       const encodedKey = encodeURIComponent(key);
       const url = `https://storage.googleapis.com/storage/v1/b/${encodeURIComponent(bucket)}/o/${encodedKey}?alt=media`;
       const buildHeaders = async (): Promise<Record<string, string>> => {
-        const activeToken = token ?? (effectiveTokenProvider ? await effectiveTokenProvider() : undefined);
+        const activeToken =
+          token ?? (effectiveTokenProvider ? await effectiveTokenProvider() : undefined);
         const headers: Record<string, string> = {};
         if (activeToken) headers["Authorization"] = `Bearer ${activeToken}`;
         return headers;

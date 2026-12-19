@@ -108,6 +108,8 @@ root session middleware가 먼저 me를 확인하고 child access middleware가 
 
 복귀 주소는 `/login?returnTo=...`로 전달한다. `safeReturnTo`는 URL parser로 같은 origin과 허용된 `/`, `/exam`, `/admin/users`, `/ai`, `/motifin/{import,review,spending,analysis,schedule,security,transactions}`만 받아들인다. 외부 URL, 역슬래시, 이중 slash, 인증/상태 순환, 인코딩 우회는 `/exam`으로 fallback한다. POST 응답의 승인 상태가 복귀 주소보다 우선한다.
 
+보호 Query prefix(`PROTECTED_QUERY_KEY_PREFIXES`, `features/auth/clear-protected-queries.ts`)와 복귀 허용 경로(`SAFE_RETURN_TO_PATHS`, `features/auth/route-session.ts`)는 단일 목록으로 관리하며 `test/unit/protected-boundary-registry.test.mjs`가 비-auth `entities/*/queries.ts`의 모든 `*Keys.all` 및 `createAppRoutes` 보호 라우트와의 정합성을 검증한다. 세션 수명에 결합된 비동기 command(금융 command 7개)는 `entities/auth/session-version.ts`의 `runWithSessionScope`를 공유해 `AbortController` 연결, `subscribeSession` 구독, epoch·전환 확인(`check`), `finally` 정리를 일관되게 처리한다.
+
 `LiveAccessBoundary`는 middleware 뒤의 얇은 Query observer이다. 진입 후 권한 상실이나 인증 오류에도 즉시 보호 콘텐츠를 숨기며, 기능별 5개 guard의 중복 본문을 통합했다.
 
 ## 6. Action First와 변경 정합성

@@ -57,21 +57,23 @@ test("createMetadataTokenProvider: fetches token, caches until expiry, and suppo
 });
 
 test("createMetadataTokenProvider: throws when metadata server errors or returns invalid payload", async () => {
-  const failFetch: typeof fetch = async () => ({
-    ok: false,
-    status: 500,
-  } as unknown as Response);
+  const failFetch: typeof fetch = async () =>
+    ({
+      ok: false,
+      status: 500,
+    }) as unknown as Response;
 
   const provider = createMetadataTokenProvider({ fetchFn: failFetch });
   await assert.rejects(async () => {
     await provider();
   }, /Metadata server error: status 500/);
 
-  const emptyFetch: typeof fetch = async () => ({
-    ok: true,
-    status: 200,
-    json: async () => ({ access_token: "" }),
-  } as unknown as Response);
+  const emptyFetch: typeof fetch = async () =>
+    ({
+      ok: true,
+      status: 200,
+      json: async () => ({ access_token: "" }),
+    }) as unknown as Response;
 
   const emptyProvider = createMetadataTokenProvider({ fetchFn: emptyFetch });
   await assert.rejects(async () => {
@@ -82,10 +84,11 @@ test("createMetadataTokenProvider: throws when metadata server errors or returns
 test("createGcsCurriculumAssetReader: serves private assets with Bearer token from provider", async () => {
   const requests: { url: string; headers: Record<string, string> }[] = [];
   let tokenResetCalled = false;
-  const mockTokenProvider = Object.assign(
-    async () => "mock-adc-bearer-token",
-    { reset: () => { tokenResetCalled = true; } }
-  );
+  const mockTokenProvider = Object.assign(async () => "mock-adc-bearer-token", {
+    reset: () => {
+      tokenResetCalled = true;
+    },
+  });
 
   const mockFetch: typeof fetch = async (url, init) => {
     requests.push({ url: String(url), headers: init?.headers as Record<string, string> });
@@ -115,18 +118,20 @@ test("createGcsCurriculumAssetReader: serves private assets with Bearer token fr
 
 test("createGcsCurriculumAssetReader: handles 404, 401 token invalidation, and masks 503 errors", async () => {
   let tokenResetCalled = false;
-  const mockTokenProvider = Object.assign(
-    async () => "mock-bearer-token",
-    { reset: () => { tokenResetCalled = true; } }
-  );
+  const mockTokenProvider = Object.assign(async () => "mock-bearer-token", {
+    reset: () => {
+      tokenResetCalled = true;
+    },
+  });
 
   let responseStatus = 404;
-  const mockFetch: typeof fetch = async () => ({
-    ok: responseStatus >= 200 && responseStatus < 300,
-    status: responseStatus,
-    headers: new Headers({ "content-type": "image/png" }),
-    arrayBuffer: async () => Buffer.alloc(0),
-  } as unknown as Response);
+  const mockFetch: typeof fetch = async () =>
+    ({
+      ok: responseStatus >= 200 && responseStatus < 300,
+      status: responseStatus,
+      headers: new Headers({ "content-type": "image/png" }),
+      arrayBuffer: async () => Buffer.alloc(0),
+    }) as unknown as Response;
 
   const reader = createGcsCurriculumAssetReader({
     bucket: "innova-assets",
@@ -141,26 +146,30 @@ test("createGcsCurriculumAssetReader: handles 404, 401 token invalidation, and m
   // 2. 401 resets token cache and throws 503 AppError
   responseStatus = 401;
   await assert.rejects(
-    async () => { await reader("protected/image.png"); },
+    async () => {
+      await reader("protected/image.png");
+    },
     (err: unknown) => {
       assert.ok(err instanceof AppError);
       assert.equal(err.statusCode, 503);
       assert.equal(err.message, "Private asset storage is unavailable");
       return true;
-    }
+    },
   );
   assert.equal(tokenResetCalled, true);
 
   // 3. 500 error throws masked 503 AppError without leaking internal details
   responseStatus = 500;
   await assert.rejects(
-    async () => { await reader("error/image.png"); },
+    async () => {
+      await reader("error/image.png");
+    },
     (err: unknown) => {
       assert.ok(err instanceof AppError);
       assert.equal(err.statusCode, 503);
       assert.equal(err.message, "Private asset storage is unavailable");
       return true;
-    }
+    },
   );
 });
 
@@ -190,15 +199,12 @@ test("createGcsCurriculumAssetReader: refreshes metadata token once on 401 and s
   let tokenNum = 0;
   let resets = 0;
   const authHeaders: string[] = [];
-  const mockTokenProvider = Object.assign(
-    async () => `token-${tokenNum}`,
-    {
-      reset: () => {
-        resets += 1;
-        tokenNum += 1;
-      },
+  const mockTokenProvider = Object.assign(async () => `token-${tokenNum}`, {
+    reset: () => {
+      resets += 1;
+      tokenNum += 1;
     },
-  );
+  });
   tokenNum = 1;
 
   const reader = createGcsCurriculumAssetReader({

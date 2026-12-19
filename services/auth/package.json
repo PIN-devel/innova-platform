@@ -1,13 +1,13 @@
 {
   "name": "@innova/auth",
   "version": "0.1.0",
-  "description": "Innova authentication and member approval service",
   "private": true,
-  "type": "module",
+  "description": "Innova authentication and member approval service",
   "files": [
     "dist",
     "drizzle"
   ],
+  "type": "module",
   "scripts": {
     "dev": "tsx watch src/server.ts",
     "build": "tsc -p tsconfig.json",

@@ -2,12 +2,7 @@
   "hosting": {
     "site": "innovaplatform",
     "public": "apps/web/dist",
-    "ignore": [
-      "firebase.json",
-      "**/.*",
-      "**/node_modules/**",
-      "**/mockServiceWorker.js"
-    ],
+    "ignore": ["firebase.json", "**/.*", "**/node_modules/**", "**/mockServiceWorker.js"],
     "rewrites": [
       {
         "source": "**",

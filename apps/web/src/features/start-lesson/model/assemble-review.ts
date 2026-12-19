@@ -1,10 +1,6 @@
 import type { BankFile, Exercise, LessonSession } from "@/entities/bank";
 import { makeScenario } from "./from-notes";
-import {
-  TYPE_UPGRADE_MAP,
-  type WrongTypeMap,
-  upgradeWrongExercise,
-} from "./type-upgrade";
+import { TYPE_UPGRADE_MAP, type WrongTypeMap, upgradeWrongExercise } from "./type-upgrade";
 
 export { TYPE_UPGRADE_MAP };
 export type { WrongTypeMap };

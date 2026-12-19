@@ -1,8 +1,14 @@
 import { useQueryClient, type QueryClient, type QueryKey } from "@tanstack/react-query";
 import { useRevalidator } from "react-router";
 
-export async function refreshRoute(client: QueryClient, keys: readonly QueryKey[], revalidate: () => Promise<void>) {
-  await Promise.all(keys.map((queryKey) => client.invalidateQueries({ queryKey, refetchType: "none" })));
+export async function refreshRoute(
+  client: QueryClient,
+  keys: readonly QueryKey[],
+  revalidate: () => Promise<void>,
+) {
+  await Promise.all(
+    keys.map((queryKey) => client.invalidateQueries({ queryKey, refetchType: "none" })),
+  );
   await revalidate();
 }
 

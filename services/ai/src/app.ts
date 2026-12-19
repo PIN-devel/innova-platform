@@ -157,16 +157,10 @@ export function buildApp({
   });
 
   app.addHook("onResponse", async (request, reply) => {
-    if (
-      request.routeOptions.url === "/health" ||
-      request.routeOptions.url === "/api/health"
-    )
+    if (request.routeOptions.url === "/health" || request.routeOptions.url === "/api/health")
       return;
     const routePath = request.routeOptions.url;
-    const path =
-      routePath && routePath !== "*"
-        ? routePath
-        : (request.url.split("?", 1)[0] ?? "/");
+    const path = routePath && routePath !== "*" ? routePath : (request.url.split("?", 1)[0] ?? "/");
     request.log.info(
       {
         event: "http.request.completed",
@@ -197,9 +191,7 @@ export function buildApp({
       return { status: "ready" };
     } catch (error) {
       const reason =
-        error instanceof Error && error.name === "TimeoutError"
-          ? "timeout"
-          : "check_failed";
+        error instanceof Error && error.name === "TimeoutError" ? "timeout" : "check_failed";
       request.log.error({ event: "app.readiness.failed", reason }, "readiness check failed");
       return reply.code(503).send({ status: "not_ready" });
     }

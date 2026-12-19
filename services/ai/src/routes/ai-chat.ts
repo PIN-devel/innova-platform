@@ -24,10 +24,7 @@ export interface AiChatRoutesOptions {
   allowedOrigins?: string[];
 }
 
-export const aiChatRoutes: FastifyPluginAsync<AiChatRoutesOptions> = async (
-  app,
-  options,
-) => {
+export const aiChatRoutes: FastifyPluginAsync<AiChatRoutesOptions> = async (app, options) => {
   const requireAdmin = createApprovedAdminAuthGuard(options.users);
   const provider = options.provider;
   const streamTimeoutMs = options.streamTimeoutMs ?? DEFAULT_STREAM_TIMEOUT_MS;
@@ -63,16 +60,11 @@ export const aiChatRoutes: FastifyPluginAsync<AiChatRoutesOptions> = async (
       }
 
       // Check rate gate if provider defines one (e.g. EXAONE 1 RPS)
-      const gateResult = provider.rateGate
-        ? await provider.rateGate.tryAcquire()
-        : undefined;
+      const gateResult = provider.rateGate ? await provider.rateGate.tryAcquire() : undefined;
       if (gateResult && !gateResult.allowed) {
         return reply
           .header("retry-after-ms", String(gateResult.retryAfterMs))
-          .header(
-            "Retry-After",
-            String(Math.ceil(gateResult.retryAfterMs / 1_000)),
-          )
+          .header("Retry-After", String(Math.ceil(gateResult.retryAfterMs / 1_000)))
           .code(429)
           .send(apiErrorBody(new RateLimitError(gateResult.retryAfterMs)));
       }
@@ -144,9 +136,7 @@ export const aiChatRoutes: FastifyPluginAsync<AiChatRoutesOptions> = async (
                 event: "ai.stream.error",
                 errorCode: "INTERNAL_ERROR",
                 err:
-                  error instanceof Error
-                    ? { name: error.name, message: error.message }
-                    : undefined,
+                  error instanceof Error ? { name: error.name, message: error.message } : undefined,
               },
               "unexpected AI stream error",
             );
@@ -159,11 +149,8 @@ export const aiChatRoutes: FastifyPluginAsync<AiChatRoutesOptions> = async (
                 : isAppError
                   ? error.code
                   : "INTERNAL_ERROR",
-            message: isAppError
-              ? error.message
-              : "AI 서비스 내부 오류가 발생했습니다.",
-            retryAfterMs:
-              error instanceof RateLimitError ? error.retryAfterMs : undefined,
+            message: isAppError ? error.message : "AI 서비스 내부 오류가 발생했습니다.",
+            retryAfterMs: error instanceof RateLimitError ? error.retryAfterMs : undefined,
           };
           reply.raw.write(`data: ${JSON.stringify(errorEvent)}\n\n`);
         }
@@ -184,9 +171,7 @@ export const aiChatRoutes: FastifyPluginAsync<AiChatRoutesOptions> = async (
           reply.raw.write(`data: ${JSON.stringify(timeoutEvent)}\n\n`);
         }
         if (provider.rateGate) {
-          await provider.rateGate.release?.(
-            gateResult?.allowed ? gateResult.lease : undefined,
-          );
+          await provider.rateGate.release?.(gateResult?.allowed ? gateResult.lease : undefined);
         }
         request.raw.off("close", onClose);
         reply.raw.off("close", onClose);

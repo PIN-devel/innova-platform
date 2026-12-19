@@ -32,11 +32,21 @@ const sampleBank: ExamBank = {
 };
 
 const emptyCurriculum: CurriculumReadRepository = {
-  async subjects() { return []; },
-  async subject() { return undefined; },
-  async chapters() { return []; },
-  async chapter() { return undefined; },
-  async questions() { return []; },
+  async subjects() {
+    return [];
+  },
+  async subject() {
+    return undefined;
+  },
+  async chapters() {
+    return [];
+  },
+  async chapter() {
+    return undefined;
+  },
+  async questions() {
+    return [];
+  },
 };
 
 test("Learning service applies Cache-Aside to UserLookup and ExamRepository", async (t) => {
@@ -110,10 +120,18 @@ test("Learning service fails open when CacheStore throws", async (t) => {
   let examFindCalls = 0;
 
   const brokenCache: CacheStore = {
-    async get() { throw new Error("Redis timeout"); },
-    async set() { throw new Error("Redis write failed"); },
-    async del() { throw new Error("Redis del failed"); },
-    async setIfAbsent() { throw new Error("Redis setIfAbsent failed"); },
+    async get() {
+      throw new Error("Redis timeout");
+    },
+    async set() {
+      throw new Error("Redis write failed");
+    },
+    async del() {
+      throw new Error("Redis del failed");
+    },
+    async setIfAbsent() {
+      throw new Error("Redis setIfAbsent failed");
+    },
   };
 
   const app = buildApp({
@@ -131,7 +149,9 @@ test("Learning service fails open when CacheStore throws", async (t) => {
         examFindCalls += 1;
         return id === "aws-sap" ? { id, bank: sampleBank } : undefined;
       },
-      async create() { throw new Error("unused"); },
+      async create() {
+        throw new Error("unused");
+      },
     },
     curriculumRepository: emptyCurriculum,
   });

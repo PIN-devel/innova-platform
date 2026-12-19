@@ -1,7 +1,4 @@
-import {
-  cleanE2eArtifacts,
-  ensureSyntheticFixtures,
-} from "./synthetic-finance-files.ts";
+import { cleanE2eArtifacts, ensureSyntheticFixtures } from "./synthetic-finance-files.ts";
 
 const args = new Set(process.argv.slice(2));
 

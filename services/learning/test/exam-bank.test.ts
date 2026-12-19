@@ -1,11 +1,8 @@
 import assert from "node:assert/strict";
 import { randomUUID } from "node:crypto";
-import { readFile } from "node:fs/promises";
 import { test } from "node:test";
-import { PGlite } from "@electric-sql/pglite";
 import type { ExamBank } from "@innova/contracts";
-import type { NeonQueryFunction } from "@neondatabase/serverless";
-import { drizzle } from "drizzle-orm/neon-http";
+import { createPgliteDatabase } from "./fixtures/pglite.js";
 import { buildApp } from "../src/app.js";
 import type { CurriculumReadRepository } from "../src/db/curriculum-read.js";
 import { createExamRepository, DEFAULT_EXAM_BANK_ID } from "../src/db/exam.js";
@@ -15,11 +12,21 @@ const jwtSecret = "test-only-jwt-secret-with-at-least-32-characters";
 const userId = "00000000-0000-4000-8000-000000000010";
 
 const emptyCurriculum: CurriculumReadRepository = {
-  async subjects() { return []; },
-  async subject() { return undefined; },
-  async chapters() { return []; },
-  async chapter() { return undefined; },
-  async questions() { return []; },
+  async subjects() {
+    return [];
+  },
+  async subject() {
+    return undefined;
+  },
+  async chapters() {
+    return [];
+  },
+  async chapter() {
+    return undefined;
+  },
+  async questions() {
+    return [];
+  },
 };
 
 const userLookup: UserLookup = {
@@ -64,20 +71,7 @@ function makeBank(subject: string, conceptId = "concept-1"): ExamBank {
 }
 
 async function createPgliteExamFixture() {
-  const pg = new PGlite();
-  const journal = JSON.parse(await readFile(new URL("../drizzle/meta/_journal.json", import.meta.url), "utf8"));
-  for (const entry of journal.entries) {
-    await pg.exec(await readFile(new URL(`../drizzle/${entry.tag}.sql`, import.meta.url), "utf8"));
-  }
-  const query = async (sqlText: string, params: unknown[], options?: { arrayMode?: boolean }) => {
-    const result = await pg.query(sqlText, params);
-    return {
-      ...result,
-      rowCount: result.affectedRows ?? result.rows.length,
-      rows: options?.arrayMode ? result.rows.map((row) => Object.values(row as object)) : result.rows,
-    };
-  };
-  const db = drizzle({ client: Object.assign(query, { query }) as unknown as NeonQueryFunction<false, false> });
+  const { pg, db } = await createPgliteDatabase();
   return { pg, db, repo: createExamRepository(db) };
 }
 
@@ -102,7 +96,9 @@ test("ExamRepository.create replaces user bank atomically, protects default bank
   assert.equal(foundSecond?.bank.scenarios.length, 1);
 
   // Attempting to pass default bank ID as replaceBankId never deletes default bank
-  const third = await f.repo.create(makeBank("Third", "c-3"), { replaceBankId: DEFAULT_EXAM_BANK_ID });
+  const third = await f.repo.create(makeBank("Third", "c-3"), {
+    replaceBankId: DEFAULT_EXAM_BANK_ID,
+  });
   assert.ok(await f.repo.find(DEFAULT_EXAM_BANK_ID));
   assert.ok(await f.repo.find(third.id));
 
@@ -179,7 +175,14 @@ test("Exam routes validate schema array bounds, replaceBankId format, and body s
     payload: makeBank("HttpSecond", "http-2"),
   });
   assert.equal(replaceRes.statusCode, 201);
-  assert.equal((await app.inject({ method: "GET", url: `/api/exam/banks/${firstId}`, headers })).statusCode, 404);
-  assert.equal((await app.inject({ method: "GET", url: `/api/exam/banks/${replaceRes.json().id}`, headers })).statusCode, 200);
+  assert.equal(
+    (await app.inject({ method: "GET", url: `/api/exam/banks/${firstId}`, headers })).statusCode,
+    404,
+  );
+  assert.equal(
+    (await app.inject({ method: "GET", url: `/api/exam/banks/${replaceRes.json().id}`, headers }))
+      .statusCode,
+    200,
+  );
   assert.ok(randomUUID());
 });

@@ -1,12 +1,6 @@
 import { Link } from "react-router";
 import { buttonVariants } from "@/shared/ui/button-variants";
-import {
-  Card,
-  CardContent,
-  CardDescription,
-  CardHeader,
-  CardTitle,
-} from "@/shared/ui/card";
+import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/shared/ui/card";
 
 function NotFoundPage() {
   return (
@@ -16,7 +10,9 @@ function NotFoundPage() {
         <CardDescription>주소를 확인하거나 홈으로 돌아가세요.</CardDescription>
       </CardHeader>
       <CardContent>
-        <Link to="/" className={buttonVariants()}>홈으로</Link>
+        <Link to="/" className={buttonVariants()}>
+          홈으로
+        </Link>
       </CardContent>
     </Card>
   );

@@ -11,18 +11,30 @@ try {
   logger = createApplicationLogger();
 } catch (error) {
   const fallbackLogger = createApplicationLogger({ level: "info" });
-  fallbackLogger.fatal({ event: "server.start.failed", host, port, environment, err: error }, "server logger configuration failed");
+  fallbackLogger.fatal(
+    { event: "server.start.failed", host, port, environment, err: error },
+    "server logger configuration failed",
+  );
   process.exit(1);
 }
 
-logger.info({ event: "server.starting", service: "learning", host, port, environment }, "server starting");
+logger.info(
+  { event: "server.starting", service: "learning", host, port, environment },
+  "server starting",
+);
 
 try {
   const app = buildApp({ logger });
   registerShutdown(app, logger);
   await app.listen({ port, host });
-  logger.info({ event: "server.started", service: "learning", host, port, environment }, "server started");
+  logger.info(
+    { event: "server.started", service: "learning", host, port, environment },
+    "server started",
+  );
 } catch (error) {
-  logger.fatal({ event: "server.start.failed", service: "learning", host, port, environment, err: error }, "server failed to start");
+  logger.fatal(
+    { event: "server.start.failed", service: "learning", host, port, environment, err: error },
+    "server failed to start",
+  );
   process.exit(1);
 }

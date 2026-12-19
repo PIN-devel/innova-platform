@@ -11,16 +11,27 @@ const jwtSecret = "test-only-jwt-secret-with-at-least-32-characters";
 function fixture() {
   const records = new Map<string, UserRecord>();
   const users: UserRepository = {
-    async findById(id) { return [...records.values()].find((user) => user.id === id); },
-    async findByEmail(email) { return records.get(email); },
+    async findById(id) {
+      return [...records.values()].find((user) => user.id === id);
+    },
+    async findByEmail(email) {
+      return records.get(email);
+    },
     async create(email, passwordHash) {
       if (records.has(email)) return undefined;
-      const user = { id: randomUUID(), email, passwordHash, approvalStatus: "pending" as const, role: "member" as const };
+      const user = {
+        id: randomUUID(),
+        email,
+        passwordHash,
+        approvalStatus: "pending" as const,
+        role: "member" as const,
+      };
       records.set(email, user);
       return user;
     },
     async findPending() {
-      return [...records.values()].filter((user) => user.approvalStatus === "pending")
+      return [...records.values()]
+        .filter((user) => user.approvalStatus === "pending")
         .map(({ id, email, approvalStatus }) => ({ id, email, approvalStatus }));
     },
     async approvePending(id) {
@@ -71,7 +82,12 @@ test("signup validates input, stores Argon2 hash, and signs in with HttpOnly inn
   const signup = await app.inject({
     method: "POST",
     url: "/api/auth/signup",
-    payload: { email: " User@Example.com ", password: "validpass123", approvalStatus: "approved", role: "admin" },
+    payload: {
+      email: " User@Example.com ",
+      password: "validpass123",
+      approvalStatus: "approved",
+      role: "admin",
+    },
   });
   assert.equal(signup.statusCode, 201);
   authResponseSchema.parse(signup.json());
@@ -88,7 +104,16 @@ test("signup validates input, stores Argon2 hash, and signs in with HttpOnly inn
   assert.match(String(signup.headers["set-cookie"]), /Max-Age=900/i);
 
   const token = cookieFrom(signup).split("=")[1]!;
-  const payload = app.jwt.verify<{ sub: string; email: string; role: string; approvalStatus: string; exp: number; iat: number; auth_time: number; jti: string }>(token);
+  const payload = app.jwt.verify<{
+    sub: string;
+    email: string;
+    role: string;
+    approvalStatus: string;
+    exp: number;
+    iat: number;
+    auth_time: number;
+    jti: string;
+  }>(token);
   assert.equal(payload.sub, stored.id);
   assert.equal(payload.email, "user@example.com");
   assert.equal(payload.role, "member");
@@ -108,19 +133,33 @@ test("login hides account existence, issues cookie, and me rejects invalid sessi
   const { app, records } = fixture();
   t.after(() => app.close());
 
-  const signup = await app.inject({ method: "POST", url: "/api/auth/signup", payload: { email: "user@example.com", password: "validpass123" } });
+  const signup = await app.inject({
+    method: "POST",
+    url: "/api/auth/signup",
+    payload: { email: "user@example.com", password: "validpass123" },
+  });
   const userId = signup.json().user.id as string;
 
   for (const email of ["user@example.com", "missing@example.com"]) {
-    const failed = await app.inject({ method: "POST", url: "/api/auth/login", payload: { email, password: "wrongpass" } });
+    const failed = await app.inject({
+      method: "POST",
+      url: "/api/auth/login",
+      payload: { email, password: "wrongpass" },
+    });
     assert.equal(failed.statusCode, 401);
     assert.equal(failed.json().error.code, "INVALID_CREDENTIALS");
   }
 
-  const login = await app.inject({ method: "POST", url: "/api/auth/login", payload: { email: "USER@example.com", password: "validpass123" } });
+  const login = await app.inject({
+    method: "POST",
+    url: "/api/auth/login",
+    payload: { email: "USER@example.com", password: "validpass123" },
+  });
   assert.equal(login.statusCode, 200);
   authResponseSchema.parse(login.json());
-  assert.deepEqual(login.json(), { user: { id: userId, email: "user@example.com", approvalStatus: "pending", role: "member" } });
+  assert.deepEqual(login.json(), {
+    user: { id: userId, email: "user@example.com", approvalStatus: "pending", role: "member" },
+  });
 
   const cookie = cookieFrom(login);
   const me = await app.inject({ method: "GET", url: "/api/auth/me", headers: { cookie } });
@@ -131,7 +170,9 @@ test("login hides account existence, issues cookie, and me rejects invalid sessi
   for (const headers of [
     {},
     { cookie: "innova_auth=malformed" },
-    { cookie: `innova_auth=${app.jwt.sign({ sub: userId }, { expiresIn: "15m" }).replace(/.{10}$/, "abcdefghij")}` },
+    {
+      cookie: `innova_auth=${app.jwt.sign({ sub: userId }, { expiresIn: "15m" }).replace(/.{10}$/, "abcdefghij")}`,
+    },
     { cookie: `innova_auth=${app.jwt.sign({ sub: userId }, { expiresIn: "-1s" })}` },
     { cookie: `innova_auth=${app.jwt.sign({ sub: randomUUID() }, { expiresIn: "15m" })}` },
     { authorization: `Bearer ${app.jwt.sign({ sub: userId }, { expiresIn: "15m" })}` },
@@ -150,7 +191,11 @@ test("logout clears cookie and is idempotent", async (t) => {
   const { app } = fixture();
   t.after(() => app.close());
 
-  const signup = await app.inject({ method: "POST", url: "/api/auth/signup", payload: { email: "user@example.com", password: "validpass123" } });
+  const signup = await app.inject({
+    method: "POST",
+    url: "/api/auth/signup",
+    payload: { email: "user@example.com", password: "validpass123" },
+  });
   const cookie = cookieFrom(signup);
 
   for (const headers of [{ cookie }, {}]) {

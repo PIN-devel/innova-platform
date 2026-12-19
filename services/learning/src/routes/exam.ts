@@ -28,12 +28,22 @@ export const examRoutes: FastifyPluginAsync<{
 
   app.post<{ Querystring: { replaceBankId?: string } }>("/banks", async (request, reply) => {
     const rawReplace = request.query.replaceBankId;
-    if (rawReplace !== undefined && rawReplace !== DEFAULT_EXAM_BANK_ID && !uuidPattern.test(rawReplace)) {
-      throw invalidInput("Invalid replaceBankId", [{ field: "replaceBankId", reason: "invalid_format" }]);
+    if (
+      rawReplace !== undefined &&
+      rawReplace !== DEFAULT_EXAM_BANK_ID &&
+      !uuidPattern.test(rawReplace)
+    ) {
+      throw invalidInput("Invalid replaceBankId", [
+        { field: "replaceBankId", reason: "invalid_format" },
+      ]);
     }
     const parsed = ExamBankSchema.safeParse(request.body);
-    if (!parsed.success) throw invalidInput("Invalid exam bank", toValidationErrorDetails(parsed.error, request.body));
-    const replaceBankId = rawReplace && rawReplace !== DEFAULT_EXAM_BANK_ID ? rawReplace : undefined;
-    return reply.code(201).send(await repository.create(parsed.data, replaceBankId ? { replaceBankId } : undefined));
+    if (!parsed.success)
+      throw invalidInput("Invalid exam bank", toValidationErrorDetails(parsed.error, request.body));
+    const replaceBankId =
+      rawReplace && rawReplace !== DEFAULT_EXAM_BANK_ID ? rawReplace : undefined;
+    return reply
+      .code(201)
+      .send(await repository.create(parsed.data, replaceBankId ? { replaceBankId } : undefined));
   });
 };
