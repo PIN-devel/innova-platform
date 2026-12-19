@@ -8,16 +8,20 @@ export const authKeys = {
   me: ["auth", "me"] as const,
 };
 
-export const currentUserQuery = (client?: QueryClient) => queryOptions({
-  queryKey: authKeys.me,
-  queryFn: async ({ signal }) => {
-    const epoch = client ? getSessionVersion(client) : 0;
-    try {
-      const user = await getCurrentUser(signal);
-      if (client) assertSessionVersion(client, epoch);
-      return user;
-    } catch (error) { if (client) assertSessionVersion(client, epoch); throw error; }
-  },
-  staleTime: 0,
-  retry: false,
-});
+export const currentUserQuery = (client?: QueryClient) =>
+  queryOptions({
+    queryKey: authKeys.me,
+    queryFn: async ({ signal }) => {
+      const epoch = client ? getSessionVersion(client) : 0;
+      try {
+        const user = await getCurrentUser(signal);
+        if (client) assertSessionVersion(client, epoch);
+        return user;
+      } catch (error) {
+        if (client) assertSessionVersion(client, epoch);
+        throw error;
+      }
+    },
+    staleTime: 0,
+    retry: false,
+  });

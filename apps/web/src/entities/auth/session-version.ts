@@ -7,15 +7,22 @@ export const getSessionVersion = (client: QueryClient) => versions.get(client) ?
 export const isSessionTransitioning = (client: QueryClient) => transitions.has(client);
 export function subscribeSession(client: QueryClient, listener: () => void) {
   const set = listeners.get(client) ?? new Set();
-  listeners.set(client, set); set.add(listener);
-  return () => { set.delete(listener); };
+  listeners.set(client, set);
+  set.add(listener);
+  return () => {
+    set.delete(listener);
+  };
 }
-function notify(client: QueryClient) { listeners.get(client)?.forEach((listener) => listener()); }
+function notify(client: QueryClient) {
+  listeners.get(client)?.forEach((listener) => listener());
+}
 export function advanceSessionVersion(client: QueryClient) {
-  versions.set(client, getSessionVersion(client) + 1); notify(client);
+  versions.set(client, getSessionVersion(client) + 1);
+  notify(client);
 }
 export function setSessionTransitioning(client: QueryClient, value: boolean) {
-  if (value) transitions.add(client); else transitions.delete(client);
+  if (value) transitions.add(client);
+  else transitions.delete(client);
   notify(client);
 }
 export function assertSessionVersion(client: QueryClient, version: number) {

@@ -66,9 +66,7 @@ export default function AiPage() {
         <CardHeader className="border-b border-border pb-4">
           <div className="flex flex-wrap items-center justify-between gap-3">
             <div className="flex flex-wrap items-center gap-2">
-              <span className="type-meta uppercase text-primary">
-                AI Lab
-              </span>
+              <span className="type-meta uppercase text-primary">AI Lab</span>
               <h1 className="type-section-title text-foreground">
                 K-EXAONE 2.5 실시간 스트리밍 채팅 PoC
               </h1>
@@ -107,14 +105,18 @@ export default function AiPage() {
           </div>
         </CardHeader>
 
-        <CardContent ref={feedContainerRef} className="flex min-h-[420px] max-h-[600px] flex-col overflow-y-auto p-4 sm:p-6">
+        <CardContent
+          ref={feedContainerRef}
+          className="flex min-h-[420px] max-h-[600px] flex-col overflow-y-auto p-4 sm:p-6"
+        >
           {messages.length === 0 ? (
             <div className="my-auto flex flex-col items-center justify-center rounded-lg border border-dashed border-border px-4 py-12 text-center text-muted-foreground">
               <p className="text-sm font-medium">
                 LG AI연구원의 K-EXAONE 2.5 API 기반 한국어 실시간 스트리밍 대화 검증 환경입니다.
               </p>
               <p className="mt-1 text-xs text-muted-foreground">
-                1 RPS(초당 1회) 제한 정책에 따라 요청이 순차적으로 처리되며, 첫 토큰 도달 속도(TTFT)와 추론 품질을 바로 체감할 수 있습니다.
+                1 RPS(초당 1회) 제한 정책에 따라 요청이 순차적으로 처리되며, 첫 토큰 도달
+                속도(TTFT)와 추론 품질을 바로 체감할 수 있습니다.
               </p>
             </div>
           ) : (
@@ -122,9 +124,7 @@ export default function AiPage() {
               {messages.map((msg) => (
                 <div
                   key={msg.id}
-                  className={`flex flex-col ${
-                    msg.role === "user" ? "items-end" : "items-start"
-                  }`}
+                  className={`flex flex-col ${msg.role === "user" ? "items-end" : "items-start"}`}
                 >
                   <div className="mb-1 text-xs font-medium text-muted-foreground">
                     {msg.role === "user" ? "나 (어드민)" : "EXAONE 2.5"}
@@ -195,20 +195,11 @@ export default function AiPage() {
               </span>
               <div className="flex items-center gap-2">
                 {isStreaming ? (
-                  <Button
-                    type="button"
-                    variant="destructive"
-                    size="sm"
-                    onClick={stopStreaming}
-                  >
+                  <Button type="button" variant="destructive" size="sm" onClick={stopStreaming}>
                     생성 중지
                   </Button>
                 ) : (
-                  <Button
-                    type="submit"
-                    size="sm"
-                    disabled={!input.trim() || isCoolingDown}
-                  >
+                  <Button type="submit" size="sm" disabled={!input.trim() || isCoolingDown}>
                     전송
                   </Button>
                 )}

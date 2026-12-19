@@ -21,7 +21,10 @@ function buildApiHistory(history: readonly ChatMessage[], nextUser: ChatMessage)
       const next = history[i + 1];
       if (next?.role === "assistant") {
         if (next.status !== "error" && next.content.trim().length > 0) {
-          clean.push({ role: "user", content: msg.content }, { role: "assistant", content: next.content });
+          clean.push(
+            { role: "user", content: msg.content },
+            { role: "assistant", content: next.content },
+          );
         }
         i += 1;
       }
@@ -111,9 +114,7 @@ export function useAiChat() {
             } else if (event.type === "done") {
               setMessages((prev) =>
                 prev.map((msg) =>
-                  msg.id === assistantMessageId
-                    ? { ...msg, status: "done" }
-                    : msg,
+                  msg.id === assistantMessageId ? { ...msg, status: "done" } : msg,
                 ),
               );
             }

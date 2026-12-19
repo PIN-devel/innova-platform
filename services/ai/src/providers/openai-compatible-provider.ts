@@ -77,7 +77,11 @@ export class OpenAiCompatibleProvider implements AiChatProvider {
 
   protected buildHeaders(): HeadersInit {
     if (!this.apiKey) {
-      throw new AppError(500, "INTERNAL_ERROR", `${this.providerName} API 키가 설정되지 않았습니다.`);
+      throw new AppError(
+        500,
+        "INTERNAL_ERROR",
+        `${this.providerName} API 키가 설정되지 않았습니다.`,
+      );
     }
     return {
       Authorization: `Bearer ${this.apiKey}`,
@@ -97,9 +101,7 @@ export class OpenAiCompatibleProvider implements AiChatProvider {
 
   protected getChatEndpoint(): URL {
     const trimmed = this.baseUrl.replace(/\/+$/, "");
-    const suffix = trimmed.endsWith("/v1")
-      ? "/chat/completions"
-      : "/v1/chat/completions";
+    const suffix = trimmed.endsWith("/v1") ? "/chat/completions" : "/v1/chat/completions";
     return new URL(`${trimmed}${suffix}`);
   }
 
@@ -179,7 +181,11 @@ export class OpenAiCompatibleProvider implements AiChatProvider {
           : "EXAONE API 요청 한도 또는 일시적 트래픽 제한(429)에 도달했습니다. 잠시 후 다시 시도해 주세요.";
       throw new RateLimitError(normalizedRetryAfterMs, message, diagnostics);
     }
-    throw new AppError(502, "INTERNAL_ERROR", `${this.providerName} API 연동 중 오류가 발생했습니다.`);
+    throw new AppError(
+      502,
+      "INTERNAL_ERROR",
+      `${this.providerName} API 연동 중 오류가 발생했습니다.`,
+    );
   }
 
   async *streamChat(params: AiChatStreamRequestParams): AsyncGenerator<AiChatStreamEvent> {
@@ -230,7 +236,11 @@ export class OpenAiCompatibleProvider implements AiChatProvider {
     }
 
     if (!response.body) {
-      throw new AppError(502, "INTERNAL_ERROR", `${this.providerName} API 응답 본문이 비어 있습니다.`);
+      throw new AppError(
+        502,
+        "INTERNAL_ERROR",
+        `${this.providerName} API 응답 본문이 비어 있습니다.`,
+      );
     }
 
     const reader = response.body.getReader();

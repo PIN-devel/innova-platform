@@ -1,6 +1,11 @@
 import { expect, test } from "@playwright/test";
 import { SYNTHETIC_MONTH } from "./fixtures/synthetic-finance-files.ts";
-import { attachConsoleMonitor, isExternalTarget, loginAsTestUser, waitForAppReady } from "./helpers.ts";
+import {
+  attachConsoleMonitor,
+  isExternalTarget,
+  loginAsTestUser,
+  waitForAppReady,
+} from "./helpers.ts";
 
 test.use({ viewport: { width: 390, height: 844 } });
 
@@ -16,7 +21,9 @@ async function assertMobileViewportTargets(
     const scrollWidth = document.documentElement.scrollWidth;
     const innerWidth = window.innerWidth;
 
-    const elements = Array.from(document.querySelectorAll('button, a[href], summary, [role="button"]'));
+    const elements = Array.from(
+      document.querySelectorAll('button, a[href], summary, [role="button"]'),
+    );
     const rects: Array<{
       el: Element;
       desc: string;
@@ -24,7 +31,8 @@ async function assertMobileViewportTargets(
       layer: "sheet" | "fixed-nav" | "toast" | "main";
     }> = [];
     const violations: Array<{ tag: string; text: string; width: number; height: number }> = [];
-    const clipViolations: Array<{ desc: string; left: number; right: number; innerWidth: number }> = [];
+    const clipViolations: Array<{ desc: string; left: number; right: number; innerWidth: number }> =
+      [];
     const nameViolations: Array<{ desc: string }> = [];
     const nestedViolations: Array<{ child: string; parent: string }> = [];
 
@@ -33,16 +41,26 @@ async function assertMobileViewportTargets(
       if (el.closest(".tsqd-parent-container")) continue;
 
       const closedDetails = el.closest("details:not([open])");
-      if (closedDetails && !(el.tagName === "SUMMARY" && el.parentElement === closedDetails)) continue;
+      if (closedDetails && !(el.tagName === "SUMMARY" && el.parentElement === closedDetails))
+        continue;
 
       const style = window.getComputedStyle(el);
-      if (style.display === "none" || style.visibility === "hidden" || parseFloat(style.opacity) === 0) continue;
+      if (
+        style.display === "none" ||
+        style.visibility === "hidden" ||
+        parseFloat(style.opacity) === 0
+      )
+        continue;
 
       const rect = el.getBoundingClientRect();
       if (rect.width === 0 && rect.height === 0) continue;
 
       const text = (el.textContent ?? "").replace(/\s+/g, " ").trim().slice(0, 40);
-      const ariaLabel = el.getAttribute("aria-label") || el.getAttribute("aria-labelledby") || el.getAttribute("title") || "";
+      const ariaLabel =
+        el.getAttribute("aria-label") ||
+        el.getAttribute("aria-labelledby") ||
+        el.getAttribute("title") ||
+        "";
       const imgAlt = el.querySelector("img[alt]")?.getAttribute("alt") || "";
       const accessibleName = text || ariaLabel || imgAlt;
       const desc = `${el.tagName.toLowerCase()}[${accessibleName || "UNLABELED"}]`;
@@ -57,10 +75,13 @@ async function assertMobileViewportTargets(
       }
 
       const className = el.getAttribute("class") ?? "";
-      const requiresTouchSize = el.tagName !== "A"
-        || Boolean(el.closest("nav"))
-        || el.classList.contains("touch-target")
-        || /mf-(primary-link|text-action|icon-link|evidence-link|review-refresh|tab|classification-cta|brand)/.test(className);
+      const requiresTouchSize =
+        el.tagName !== "A" ||
+        Boolean(el.closest("nav")) ||
+        el.classList.contains("touch-target") ||
+        /mf-(primary-link|text-action|icon-link|evidence-link|review-refresh|tab|classification-cta|brand)/.test(
+          className,
+        );
       if (requiresTouchSize && (rect.width < 43.5 || rect.height < 43.5)) {
         violations.push({
           tag: el.tagName.toLowerCase(),
@@ -108,7 +129,15 @@ async function assertMobileViewportTargets(
       }
     }
 
-    return { scrollWidth, innerWidth, violations, clipViolations, nameViolations, nestedViolations, overlaps };
+    return {
+      scrollWidth,
+      innerWidth,
+      violations,
+      clipViolations,
+      nameViolations,
+      nestedViolations,
+      overlaps,
+    };
   });
 
   expect(
@@ -116,8 +145,12 @@ async function assertMobileViewportTargets(
     `${label}: horizontal overflow detected (${metrics.scrollWidth} > ${metrics.innerWidth})`,
   ).toBeLessThanOrEqual(metrics.innerWidth + 1);
   expect(metrics.violations, `${label}: interactive controls smaller than 44px`).toEqual([]);
-  expect(metrics.clipViolations, `${label}: interactive controls clipped outside viewport`).toEqual([]);
-  expect(metrics.nameViolations, `${label}: interactive controls missing accessible name`).toEqual([]);
+  expect(metrics.clipViolations, `${label}: interactive controls clipped outside viewport`).toEqual(
+    [],
+  );
+  expect(metrics.nameViolations, `${label}: interactive controls missing accessible name`).toEqual(
+    [],
+  );
   expect(metrics.nestedViolations, `${label}: nested interactive controls found`).toEqual([]);
   expect(metrics.overlaps, `${label}: overlapping interactive controls found`).toEqual([]);
 }
@@ -165,17 +198,31 @@ test("mobile viewports maintain >=44px touch targets, no overlap, and zero horiz
 
   // Exam Drill: check home, settings (390px + 320px file input panel), and keyboard/disabled behavior.
   await page.getByRole("button", { name: "메뉴" }).click();
-  await page.getByRole("navigation", { name: "주요 탐색" }).getByRole("link", { name: "Exam Drill" }).click();
+  await page
+    .getByRole("navigation", { name: "주요 탐색" })
+    .getByRole("link", { name: "Exam Drill" })
+    .click();
   await expect(page).toHaveURL(/\/exam/);
   await assertMobileViewportTargets(page, "/exam");
 
-  await page.getByRole("navigation", { name: "Exam Drill 메뉴" }).getByRole("button", { name: "설정" }).click();
+  await page
+    .getByRole("navigation", { name: "Exam Drill 메뉴" })
+    .getByRole("button", { name: "설정" })
+    .click();
   await expect(page).toHaveURL(/\/exam\?view=settings/);
-  await assertMobileViewportTargets(page, "/exam?view=settings (390px)", { width: 390, height: 844 });
-  await assertMobileViewportTargets(page, "/exam?view=settings (320px)", { width: 320, height: 568 });
+  await assertMobileViewportTargets(page, "/exam?view=settings (390px)", {
+    width: 390,
+    height: 844,
+  });
+  await assertMobileViewportTargets(page, "/exam?view=settings (320px)", {
+    width: 320,
+    height: 568,
+  });
   await page.setViewportSize({ width: 390, height: 844 });
 
-  const reviewTab = page.getByRole("navigation", { name: "Exam Drill 메뉴" }).getByRole("button", { name: "오답" });
+  const reviewTab = page
+    .getByRole("navigation", { name: "Exam Drill 메뉴" })
+    .getByRole("button", { name: "오답" });
   await reviewTab.focus();
   await page.keyboard.press("Space");
   await expect(page).toHaveURL(/\/exam\?view=review/);

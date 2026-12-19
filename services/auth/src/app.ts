@@ -1,4 +1,9 @@
-import Fastify, { LogController, type FastifyBaseLogger, type FastifyReply, type FastifyRequest } from "fastify";
+import Fastify, {
+  LogController,
+  type FastifyBaseLogger,
+  type FastifyReply,
+  type FastifyRequest,
+} from "fastify";
 import cookie from "@fastify/cookie";
 import jwt from "@fastify/jwt";
 import { randomUUID } from "node:crypto";
@@ -54,7 +59,8 @@ export function buildApp({
   readinessTimeoutMs?: number;
   jwtSecret?: string;
 } = {}) {
-  if (!jwtSecret || jwtSecret.length < 32) throw new Error("JWT_SECRET must be set to at least 32 characters");
+  if (!jwtSecret || jwtSecret.length < 32)
+    throw new Error("JWT_SECRET must be set to at least 32 characters");
   const app = Fastify({
     logger: false,
     loggerInstance: logger || undefined,
@@ -64,9 +70,15 @@ export function buildApp({
   });
   const db = userRepository ? undefined : createDatabase();
   const users = userRepository ?? createUserRepository(db!);
-  const checkReadiness = readinessCheck ?? (db
-    ? async (signal: AbortSignal) => { await db.$client.query("select 1", [], { fetchOptions: { signal } }); }
-    : async () => { throw new Error("Database is not configured for readiness checks"); });
+  const checkReadiness =
+    readinessCheck ??
+    (db
+      ? async (signal: AbortSignal) => {
+          await db.$client.query("select 1", [], { fetchOptions: { signal } });
+        }
+      : async () => {
+          throw new Error("Database is not configured for readiness checks");
+        });
 
   app.register(cookie);
   app.register(jwt, { secret: jwtSecret, cookie: { cookieName: AUTH_COOKIE_NAME, signed: false } });
@@ -75,11 +87,19 @@ export function buildApp({
     if (error instanceof AppError) {
       return reply.code(error.statusCode).send(apiErrorBody(error));
     }
-    if (typeof error === "object" && error !== null && "code" in error && fastifyBadRequestCodes.has(String(error.code))) {
+    if (
+      typeof error === "object" &&
+      error !== null &&
+      "code" in error &&
+      fastifyBadRequestCodes.has(String(error.code))
+    ) {
       const mapped = invalidInput("Invalid request");
       return reply.code(mapped.statusCode).send(apiErrorBody(mapped));
     }
-    request.log.error({ event: "app.error", errorCode: "INTERNAL_ERROR", statusCode: 500, err: error }, "unexpected application error");
+    request.log.error(
+      { event: "app.error", errorCode: "INTERNAL_ERROR", statusCode: 500, err: error },
+      "unexpected application error",
+    );
     const internal = new AppError(500, "INTERNAL_ERROR", "Internal server error");
     return reply.code(internal.statusCode).send(apiErrorBody(internal));
   });
@@ -89,10 +109,20 @@ export function buildApp({
   });
 
   app.addHook("onResponse", async (request, reply) => {
-    if (request.routeOptions.url === "/health" || request.routeOptions.url === "/api/health") return;
+    if (request.routeOptions.url === "/health" || request.routeOptions.url === "/api/health")
+      return;
     const routePath = request.routeOptions.url;
-    const path = routePath && routePath !== "*" ? routePath : request.url.split("?", 1)[0] ?? "/";
-    request.log.info({ event: "http.request.completed", method: request.method, path, statusCode: reply.statusCode, durationMs: reply.elapsedTime }, "HTTP request completed");
+    const path = routePath && routePath !== "*" ? routePath : (request.url.split("?", 1)[0] ?? "/");
+    request.log.info(
+      {
+        event: "http.request.completed",
+        method: request.method,
+        path,
+        statusCode: reply.statusCode,
+        durationMs: reply.elapsedTime,
+      },
+      "HTTP request completed",
+    );
   });
 
   app.setNotFoundHandler((request, reply) => {
@@ -112,7 +142,8 @@ export function buildApp({
       await runReadinessCheck(checkReadiness, readinessTimeoutMs);
       return { status: "ready" };
     } catch (error) {
-      const reason = error instanceof Error && error.name === "TimeoutError" ? "timeout" : "check_failed";
+      const reason =
+        error instanceof Error && error.name === "TimeoutError" ? "timeout" : "check_failed";
       request.log.error({ event: "app.readiness.failed", reason }, "readiness check failed");
       return reply.code(503).send({ status: "not_ready" });
     }
@@ -122,9 +153,11 @@ export function buildApp({
 
   const activeCacheStore = cacheStore ?? createRuntimeCacheStore();
   const activeDistributedLock = distributedLock ?? createRuntimeDistributedLock();
-  const activeEventPublisher = eventPublisher ?? createRuntimeEventPublisher({
-    logger: logger || undefined,
-  });
+  const activeEventPublisher =
+    eventPublisher ??
+    createRuntimeEventPublisher({
+      logger: logger || undefined,
+    });
   app.register(authRoutes, { prefix: "/api/auth", users });
   app.register(adminUserRoutes, {
     prefix: "/api/admin",

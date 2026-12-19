@@ -16,8 +16,22 @@ declare module "@fastify/jwt" {
   interface FastifyJWT {
     // `email`, `role`, `approvalStatus` are informational snapshots taken at
     // issue time. Guards still authorize from the current DB record.
-    payload: { sub: string; email?: string; role?: UserRole; approvalStatus?: ApprovalStatus; jti?: string; auth_time?: number };
-    user: { sub: string; email?: string; role?: UserRole; approvalStatus?: ApprovalStatus; jti?: string; auth_time?: number };
+    payload: {
+      sub: string;
+      email?: string;
+      role?: UserRole;
+      approvalStatus?: ApprovalStatus;
+      jti?: string;
+      auth_time?: number;
+    };
+    user: {
+      sub: string;
+      email?: string;
+      role?: UserRole;
+      approvalStatus?: ApprovalStatus;
+      jti?: string;
+      auth_time?: number;
+    };
   }
 }
 
@@ -152,9 +166,7 @@ export function userCacheKey(userId: string): string {
   return `auth:user:${userId}`;
 }
 
-export function resolveAuthUserCacheTtlMs(
-  raw = process.env.AUTH_USER_CACHE_TTL_MS,
-): number {
+export function resolveAuthUserCacheTtlMs(raw = process.env.AUTH_USER_CACHE_TTL_MS): number {
   if (!raw) return DEFAULT_USER_CACHE_TTL_MS;
   const parsed = Number(raw);
   return Number.isFinite(parsed) && parsed >= 0 ? parsed : DEFAULT_USER_CACHE_TTL_MS;
@@ -264,7 +276,8 @@ export function createCachedUserLookup<T extends AuthUserLookup>({
             {
               event: "cache.auth_user.write_failed",
               userId: id,
-              err: error instanceof Error ? { name: error.name, message: error.message } : undefined,
+              err:
+                error instanceof Error ? { name: error.name, message: error.message } : undefined,
             },
             "Auth user cache write failed",
           );
@@ -307,7 +320,12 @@ export function createAuthGuard(users: AuthUserLookup) {
     }
     const user = await users.findById(request.user.sub);
     if (!user) throw new AppError(401, "UNAUTHORIZED", "Authentication required");
-    request.authUser = { id: user.id, email: user.email, approvalStatus: user.approvalStatus, role: user.role };
+    request.authUser = {
+      id: user.id,
+      email: user.email,
+      approvalStatus: user.approvalStatus,
+      role: user.role,
+    };
   };
 }
 

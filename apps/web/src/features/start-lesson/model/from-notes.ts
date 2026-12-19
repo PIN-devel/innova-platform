@@ -15,9 +15,7 @@ export function parseCloze(template: string): {
   answers: string[];
   isList: boolean;
 } {
-  const matches = [...template.matchAll(/\{\{([^}]+)\}\}/g)].map((m) =>
-    (m[1] ?? "").trim(),
-  );
+  const matches = [...template.matchAll(/\{\{([^}]+)\}\}/g)].map((m) => (m[1] ?? "").trim());
   const first = matches[0] ?? "";
   const isList = /[·•]/.test(first) || first.split(/\s+/).length >= 3;
   return { answers: matches, isList };
@@ -48,8 +46,7 @@ export function makePair(
     ? others.find(
         (n) =>
           n.id !== primary.id &&
-          (n.term === primary.pairTerm ||
-            n.termAliases.includes(primary.pairTerm ?? "")),
+          (n.term === primary.pairTerm || n.termAliases.includes(primary.pairTerm ?? "")),
       )
     : undefined;
 
@@ -153,13 +150,8 @@ export function makeCloze(note: ConceptNote): ClozeExercise | null {
 
 export function makeShort(note: ConceptNote): ShortExercise {
   const answer = note.shortAnswer ?? note.term;
-  const aliases = [
-    ...(note.shortAnswerAliases ?? []),
-    note.term,
-    ...note.termAliases,
-  ];
-  const prompt =
-    note.shortPrompt ?? `다음 정의에 해당하는 용어는?\n${note.definition}`;
+  const aliases = [...(note.shortAnswerAliases ?? []), note.term, ...note.termAliases];
+  const prompt = note.shortPrompt ?? `다음 정의에 해당하는 용어는?\n${note.definition}`;
   return {
     id: `ex-short-${note.id}`,
     type: "short",

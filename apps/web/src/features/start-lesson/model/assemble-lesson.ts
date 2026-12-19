@@ -21,11 +21,7 @@ export type TaskCluster = {
 const TASK_TAG = /^T\d+\.\d+$/;
 
 function newSessionId(): string {
-  const stamp = new Date()
-    .toISOString()
-    .replace(/[-:]/g, "")
-    .slice(0, 13)
-    .replace("T", "-");
+  const stamp = new Date().toISOString().replace(/[-:]/g, "").slice(0, 13).replace("T", "-");
   return `s-${stamp}-${Math.floor(Math.random() * 900 + 100)}`;
 }
 
@@ -49,14 +45,11 @@ export function resolveTaskClusters(bank: BankFile): TaskCluster[] {
     const taskTag = taskTags[0];
     if (!taskTag) continue;
 
-    const scenarios = bank.scenarios.filter(
-      (candidate) => candidate.tags.includes(taskTag),
-    );
+    const scenarios = bank.scenarios.filter((candidate) => candidate.tags.includes(taskTag));
     if (scenarios.length !== 1) continue;
 
     const concepts = bank.concepts.filter(
-      (concept) =>
-        concept.chapter === scenario.chapter && concept.tags.includes(taskTag),
+      (concept) => concept.chapter === scenario.chapter && concept.tags.includes(taskTag),
     );
     if (concepts.length !== 2) continue;
 
@@ -81,18 +74,13 @@ function clusterInScope(cluster: TaskCluster, options: AssembleOptions): boolean
   }
   if (options.tag) {
     if (TASK_TAG.test(options.tag)) return cluster.taskTag === options.tag;
-    const tagged = [...cluster.concepts, cluster.scenario].some(
-      (note) => note.tags.includes(options.tag!),
+    const tagged = [...cluster.concepts, cluster.scenario].some((note) =>
+      note.tags.includes(options.tag!),
     );
-    const decked = cluster.concepts.some(
-      (concept) => concept.deck === options.tag,
-    );
+    const decked = cluster.concepts.some((concept) => concept.deck === options.tag);
     if (!tagged && !decked) return false;
   }
-  if (
-    options.deck &&
-    !cluster.concepts.some((concept) => concept.deck === options.deck)
-  ) {
+  if (options.deck && !cluster.concepts.some((concept) => concept.deck === options.deck)) {
     return false;
   }
   return true;
@@ -103,11 +91,7 @@ function exerciseSource(exercise: Exercise): string {
 }
 
 function hasMcq(concept: ConceptNote): boolean {
-  return Boolean(
-    concept.mcqStem &&
-      concept.mcqChoices &&
-      concept.mcqAnswerIndex !== undefined,
-  );
+  return Boolean(concept.mcqStem && concept.mcqChoices && concept.mcqAnswerIndex !== undefined);
 }
 
 function hasOx(concept: ConceptNote): boolean {
@@ -116,16 +100,8 @@ function hasOx(concept: ConceptNote): boolean {
 
 function canBuildTaskSequence(cluster: TaskCluster): boolean {
   const [conceptA, conceptB] = cluster.concepts;
-  const distinctionType = hasOx(conceptA)
-    ? "ox"
-    : hasMcq(conceptA)
-      ? "mcq"
-      : null;
-  const ruleReuseType = hasMcq(conceptB)
-    ? "mcq"
-    : hasOx(conceptB)
-      ? "ox"
-      : null;
+  const distinctionType = hasOx(conceptA) ? "ox" : hasMcq(conceptA) ? "mcq" : null;
+  const ruleReuseType = hasMcq(conceptB) ? "mcq" : hasOx(conceptB) ? "ox" : null;
   if (!distinctionType || !ruleReuseType) return false;
 
   const usedSources = new Set([
@@ -140,9 +116,7 @@ function canBuildTaskSequence(cluster: TaskCluster): boolean {
     hasOx(conceptA) ? `ox:${conceptA.id}` : null,
     hasOx(conceptB) ? `ox:${conceptB.id}` : null,
   ];
-  return combinationSources.some(
-    (source) => source !== null && !usedSources.has(source),
-  );
+  return combinationSources.some((source) => source !== null && !usedSources.has(source));
 }
 
 function buildTaskSequence(cluster: TaskCluster): Exercise[] | null {
@@ -165,22 +139,14 @@ function buildTaskSequence(cluster: TaskCluster): Exercise[] | null {
     makeOx(conceptB),
   ];
   const combination = combinationCandidates.find(
-    (candidate) =>
-      candidate !== null && !usedSources.has(exerciseSource(candidate)),
+    (candidate) => candidate !== null && !usedSources.has(exerciseSource(candidate)),
   );
   if (!combination) return null;
 
-  return [
-    ...firstFour,
-    combination,
-    makeScenario(cluster.scenario),
-  ];
+  return [...firstFour, combination, makeScenario(cluster.scenario)];
 }
 
-function withOccurrenceIds(
-  sessionId: string,
-  exercises: readonly Exercise[],
-): Exercise[] {
+function withOccurrenceIds(sessionId: string, exercises: readonly Exercise[]): Exercise[] {
   return exercises.map((exercise, index) => ({
     ...exercise,
     id: `${sessionId}-${index + 1}-${exercise.id}`,
@@ -238,26 +204,20 @@ export function recommendLesson(
   if (due.length) {
     const byChapter = new Map<number, number>();
     for (const concept of due) {
-      byChapter.set(
-        concept.chapter,
-        (byChapter.get(concept.chapter) ?? 0) + 1,
-      );
+      byChapter.set(concept.chapter, (byChapter.get(concept.chapter) ?? 0) + 1);
     }
     const chapter = topEntry(byChapter);
 
     if (chapter !== undefined) {
       const eligible = resolveTaskClusters(bank).filter(
-        (cluster) =>
-          cluster.chapter === chapter && canBuildTaskSequence(cluster),
+        (cluster) => cluster.chapter === chapter && canBuildTaskSequence(cluster),
       );
       const taskCounts = new Map<string, number>();
       const dueIds = new Set(
         due.filter((concept) => concept.chapter === chapter).map((concept) => concept.id),
       );
       for (const cluster of eligible) {
-        const count = cluster.concepts.filter((concept) =>
-          dueIds.has(concept.id),
-        ).length;
+        const count = cluster.concepts.filter((concept) => dueIds.has(concept.id)).length;
         if (count > 0) taskCounts.set(cluster.taskTag, count);
       }
       const taskTag = topEntry(taskCounts);
@@ -280,10 +240,7 @@ export function recommendLesson(
   const chapterScores = unitIds.map((chapter) => {
     const concepts = bank.concepts.filter((concept) => concept.chapter === chapter);
     if (!concepts.length) return { chapter, mastery: 101 };
-    const sum = concepts.reduce(
-      (total, concept) => total + (notes[concept.id]?.mastery ?? 0),
-      0,
-    );
+    const sum = concepts.reduce((total, concept) => total + (notes[concept.id]?.mastery ?? 0), 0);
     return { chapter, mastery: sum / concepts.length };
   });
   const lowest = chapterScores.sort((a, b) => a.mastery - b.mastery)[0];

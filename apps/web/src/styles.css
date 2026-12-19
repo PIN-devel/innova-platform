@@ -65,7 +65,8 @@
   min-height: 44px;
 }
 
-:root :is(input, select, textarea):not([type="checkbox"], [type="radio"], [type="hidden"], .sr-only) {
+:root
+  :is(input, select, textarea):not([type="checkbox"], [type="radio"], [type="hidden"], .sr-only) {
   min-height: 44px;
 }
 

@@ -1,13 +1,13 @@
 {
   "name": "@innova/learning",
   "version": "0.1.0",
-  "description": "Innova learning (Exam and Curriculum) service",
   "private": true,
-  "type": "module",
+  "description": "Innova learning (Exam and Curriculum) service",
   "files": [
     "dist",
     "drizzle"
   ],
+  "type": "module",
   "scripts": {
     "dev": "tsx watch src/server.ts",
     "build": "tsc -p tsconfig.json",

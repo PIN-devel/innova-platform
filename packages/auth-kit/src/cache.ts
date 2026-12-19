@@ -127,13 +127,7 @@ export function createUpstashRestCacheStore(options: UpstashRestClientOptions): 
         await executeUpstashCommand(options, ["DEL", key]);
         return;
       }
-      await executeUpstashCommand(options, [
-        "SET",
-        key,
-        JSON.stringify(value),
-        "PX",
-        safeTtlMs,
-      ]);
+      await executeUpstashCommand(options, ["SET", key, JSON.stringify(value), "PX", safeTtlMs]);
     },
 
     async del(key: string): Promise<void> {

@@ -12,11 +12,21 @@ const jwtSecret = "test-only-jwt-secret-with-at-least-32-characters";
 const userId = "00000000-0000-4000-8000-000000000010";
 
 const emptyCurriculum: CurriculumReadRepository = {
-  async subjects() { return []; },
-  async subject() { return undefined; },
-  async chapters() { return []; },
-  async chapter() { return undefined; },
-  async questions() { return []; },
+  async subjects() {
+    return [];
+  },
+  async subject() {
+    return undefined;
+  },
+  async chapters() {
+    return [];
+  },
+  async chapter() {
+    return undefined;
+  },
+  async questions() {
+    return [];
+  },
 };
 
 const userLookup: UserLookup = {
@@ -86,7 +96,9 @@ test("ExamRepository.create replaces user bank atomically, protects default bank
   assert.equal(foundSecond?.bank.scenarios.length, 1);
 
   // Attempting to pass default bank ID as replaceBankId never deletes default bank
-  const third = await f.repo.create(makeBank("Third", "c-3"), { replaceBankId: DEFAULT_EXAM_BANK_ID });
+  const third = await f.repo.create(makeBank("Third", "c-3"), {
+    replaceBankId: DEFAULT_EXAM_BANK_ID,
+  });
   assert.ok(await f.repo.find(DEFAULT_EXAM_BANK_ID));
   assert.ok(await f.repo.find(third.id));
 
@@ -163,7 +175,14 @@ test("Exam routes validate schema array bounds, replaceBankId format, and body s
     payload: makeBank("HttpSecond", "http-2"),
   });
   assert.equal(replaceRes.statusCode, 201);
-  assert.equal((await app.inject({ method: "GET", url: `/api/exam/banks/${firstId}`, headers })).statusCode, 404);
-  assert.equal((await app.inject({ method: "GET", url: `/api/exam/banks/${replaceRes.json().id}`, headers })).statusCode, 200);
+  assert.equal(
+    (await app.inject({ method: "GET", url: `/api/exam/banks/${firstId}`, headers })).statusCode,
+    404,
+  );
+  assert.equal(
+    (await app.inject({ method: "GET", url: `/api/exam/banks/${replaceRes.json().id}`, headers }))
+      .statusCode,
+    200,
+  );
   assert.ok(randomUUID());
 });

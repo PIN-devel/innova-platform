@@ -1,13 +1,13 @@
 {
   "name": "@innova/finance",
   "version": "0.1.0",
-  "description": "Innova personal finance (MOTIFIN) service",
   "private": true,
-  "type": "module",
+  "description": "Innova personal finance (MOTIFIN) service",
   "files": [
     "dist",
     "drizzle"
   ],
+  "type": "module",
   "scripts": {
     "dev": "tsx watch src/server.ts",
     "build": "tsc -p tsconfig.json",

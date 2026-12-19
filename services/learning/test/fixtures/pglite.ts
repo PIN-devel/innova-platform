@@ -42,7 +42,10 @@ function loadMigrations(drizzleDir: URL): Promise<string[]> {
   return pending;
 }
 
-export async function applyDrizzleMigrations(pg: PGlite, drizzleDir: URL = defaultDrizzleDir): Promise<void> {
+export async function applyDrizzleMigrations(
+  pg: PGlite,
+  drizzleDir: URL = defaultDrizzleDir,
+): Promise<void> {
   const statements = await loadMigrations(drizzleDir);
   for (const sql of statements) {
     await pg.exec(sql);
@@ -63,7 +66,9 @@ export function createPgliteNeonClient(
       ...result,
       rowCount: result.affectedRows ?? result.rows.length,
       rows: q.options?.arrayMode
-        ? result.rows.map((row) => result.fields.map((field) => (row as Record<string, unknown>)[field.name]))
+        ? result.rows.map((row) =>
+            result.fields.map((field) => (row as Record<string, unknown>)[field.name]),
+          )
         : result.rows,
     };
   };
@@ -101,7 +106,9 @@ export interface CreatePgliteDatabaseOptions extends PgliteNeonClientOptions {
   testContext?: Pick<TestContext, "after">;
 }
 
-export async function createPgliteDatabase(options: CreatePgliteDatabaseOptions = {}): Promise<PgliteDatabase> {
+export async function createPgliteDatabase(
+  options: CreatePgliteDatabaseOptions = {},
+): Promise<PgliteDatabase> {
   const pg = new PGlite();
   try {
     await applyDrizzleMigrations(pg, options.drizzleDir ?? defaultDrizzleDir);

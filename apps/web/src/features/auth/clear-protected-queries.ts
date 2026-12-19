@@ -1,32 +1,48 @@
-import {transactionKeys} from '@/entities/finance-transactions/queries';
+import { transactionKeys } from "@/entities/finance-transactions/queries";
 import type { QueryClient } from "@tanstack/react-query";
 import type { AuthUser } from "@innova/contracts";
 import { adminUserKeys } from "@/entities/admin-users/queries";
 import { authKeys } from "@/entities/auth/queries";
 import { examBankKeys } from "@/entities/exam-bank/queries";
 import { curriculumKeys } from "@/entities/curriculum/queries";
-import { advanceSessionVersion, isSessionTransitioning, setSessionTransitioning } from "@/entities/auth/session-version";
+import {
+  advanceSessionVersion,
+  isSessionTransitioning,
+  setSessionTransitioning,
+} from "@/entities/auth/session-version";
 import { ApiError } from "@/shared/api/client";
 import { businessKeys } from "@/entities/finance-business/queries";
 import { financeRawKeys } from "@/entities/finance-raw/queries";
 
-import {classificationKeys} from '@/entities/finance-classification/queries';
+import { classificationKeys } from "@/entities/finance-classification/queries";
 
-import {reviewKeys} from '@/entities/finance-review/queries';
+import { reviewKeys } from "@/entities/finance-review/queries";
 
-import {analysisKeys} from '@/entities/finance-analysis/queries';
+import { analysisKeys } from "@/entities/finance-analysis/queries";
 
-import {scheduleKeys} from '@/entities/finance-schedule/queries';
+import { scheduleKeys } from "@/entities/finance-schedule/queries";
 
-import {pdfPasswordKeys} from '@/entities/finance-pdf-password/queries';
+import { pdfPasswordKeys } from "@/entities/finance-pdf-password/queries";
 
 export function isProtectedQueryKey(key: readonly unknown[]) {
-  return [transactionKeys.all,adminUserKeys.all, examBankKeys.all, curriculumKeys.all, financeRawKeys.all, businessKeys.all, classificationKeys.all, reviewKeys.all,analysisKeys.all,scheduleKeys.all,pdfPasswordKeys.all].some((prefix) => prefix.every((part, index) => key[index] === part));
+  return [
+    transactionKeys.all,
+    adminUserKeys.all,
+    examBankKeys.all,
+    curriculumKeys.all,
+    financeRawKeys.all,
+    businessKeys.all,
+    classificationKeys.all,
+    reviewKeys.all,
+    analysisKeys.all,
+    scheduleKeys.all,
+    pdfPasswordKeys.all,
+  ].some((prefix) => prefix.every((part, index) => key[index] === part));
 }
 
 export function clearProtectedQueries(queryClient: QueryClient) {
   advanceSessionVersion(queryClient);
-  queryClient.removeQueries({queryKey:transactionKeys.all});
+  queryClient.removeQueries({ queryKey: transactionKeys.all });
   queryClient.getMutationCache().clear();
   queryClient.removeQueries({ queryKey: adminUserKeys.all });
   queryClient.removeQueries({ queryKey: examBankKeys.all });
@@ -64,12 +80,18 @@ export function handleSessionApiError(queryClient: QueryClient, error: unknown) 
     clearSessionCache(queryClient);
     return true;
   }
-  if (error.code === "APPROVAL_PENDING" || error.code === "SIGNUP_REJECTED" || error.code === "FORBIDDEN") {
+  if (
+    error.code === "APPROVAL_PENDING" ||
+    error.code === "SIGNUP_REJECTED" ||
+    error.code === "FORBIDDEN"
+  ) {
     void queryClient.cancelQueries({ queryKey: authKeys.me });
     clearProtectedQueries(queryClient);
     if (error.code !== "FORBIDDEN") {
       const approvalStatus = error.code === "SIGNUP_REJECTED" ? "rejected" : "pending";
-      queryClient.setQueryData<AuthUser | null>(authKeys.me, (user) => user ? { ...user, approvalStatus } : user);
+      queryClient.setQueryData<AuthUser | null>(authKeys.me, (user) =>
+        user ? { ...user, approvalStatus } : user,
+      );
     }
     void queryClient.invalidateQueries({ queryKey: authKeys.me, refetchType: "none" });
     return true;

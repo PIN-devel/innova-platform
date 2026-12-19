@@ -1,8 +1,4 @@
-import type {
-  AiChatMessage,
-  AiChatStreamEvent,
-  AiReasoningEffort,
-} from "@innova/contracts";
+import type { AiChatMessage, AiChatStreamEvent, AiReasoningEffort } from "@innova/contracts";
 
 export interface AiChatStreamRequestParams {
   messages: AiChatMessage[];

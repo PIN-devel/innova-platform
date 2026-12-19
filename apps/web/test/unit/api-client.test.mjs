@@ -9,12 +9,20 @@ test("resolveApiUrl normalizes leading slashes against apiBaseUrl", () => {
 });
 
 test("API errors retain the X-Request-Id response header", async (t) => {
-  t.mock.method(globalThis, "fetch", async () => new Response(JSON.stringify({
-    error: { code: "INTERNAL_ERROR", message: "Internal server error" },
-  }), {
-    status: 500,
-    headers: { "content-type": "application/json", "x-request-id": "server-request-id" },
-  }));
+  t.mock.method(
+    globalThis,
+    "fetch",
+    async () =>
+      new Response(
+        JSON.stringify({
+          error: { code: "INTERNAL_ERROR", message: "Internal server error" },
+        }),
+        {
+          status: 500,
+          headers: { "content-type": "application/json", "x-request-id": "server-request-id" },
+        },
+      ),
+  );
 
   await assert.rejects(apiClient.get("/health"), (error) => {
     assert.ok(error instanceof ApiError);
@@ -26,12 +34,20 @@ test("API errors retain the X-Request-Id response header", async (t) => {
 });
 
 test("API errors allow a missing request ID header", async (t) => {
-  t.mock.method(globalThis, "fetch", async () => new Response(JSON.stringify({
-    error: { code: "NOT_FOUND", message: "Not found" },
-  }), {
-    status: 404,
-    headers: { "content-type": "application/json" },
-  }));
+  t.mock.method(
+    globalThis,
+    "fetch",
+    async () =>
+      new Response(
+        JSON.stringify({
+          error: { code: "NOT_FOUND", message: "Not found" },
+        }),
+        {
+          status: 404,
+          headers: { "content-type": "application/json" },
+        },
+      ),
+  );
 
   await assert.rejects(apiClient.get("/missing"), (error) => {
     assert.ok(error instanceof ApiError);
@@ -41,12 +57,20 @@ test("API errors allow a missing request ID header", async (t) => {
 });
 
 test("UPSTREAM_AUTH_ERROR preserves code and server message in ApiError", async (t) => {
-  t.mock.method(globalThis, "fetch", async () => new Response(JSON.stringify({
-    error: { code: "UPSTREAM_AUTH_ERROR", message: "Upstream IAM token unavailable" },
-  }), {
-    status: 502,
-    headers: { "content-type": "application/json" },
-  }));
+  t.mock.method(
+    globalThis,
+    "fetch",
+    async () =>
+      new Response(
+        JSON.stringify({
+          error: { code: "UPSTREAM_AUTH_ERROR", message: "Upstream IAM token unavailable" },
+        }),
+        {
+          status: 502,
+          headers: { "content-type": "application/json" },
+        },
+      ),
+  );
 
   await assert.rejects(apiClient.get("/finance/raw/files"), (error) => {
     assert.ok(error instanceof ApiError);

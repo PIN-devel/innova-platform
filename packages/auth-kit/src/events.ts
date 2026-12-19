@@ -408,7 +408,10 @@ export interface PubSubPushRouteOptions {
   maxDeliveryAttempts?: number;
   idempotencyTtlMs?: number;
   deadLetterSink?: DeadLetterSink;
-  onEvent: (event: DomainEventEnvelope, context: { messageId: string; subscription: string }) => Promise<void>;
+  onEvent: (
+    event: DomainEventEnvelope,
+    context: { messageId: string; subscription: string },
+  ) => Promise<void>;
 }
 
 export function decodePubSubEvent(envelope: PubSubPushEnvelope): DomainEventEnvelope {

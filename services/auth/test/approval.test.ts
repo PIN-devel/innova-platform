@@ -26,18 +26,70 @@ const rejectionTargetId = "99e80a77-411d-405a-9b69-060fd7deceda";
 
 function fixture() {
   const records = new Map<string, UserRecord>([
-    [pendingId, { id: pendingId, email: "pending@example.com", passwordHash: "private-hash", approvalStatus: "pending", role: "member" }],
-    [memberId, { id: memberId, email: "member@example.com", passwordHash: "private-hash", approvalStatus: "approved", role: "member" }],
-    [adminId, { id: adminId, email: "admin@example.com", passwordHash: "private-hash", approvalStatus: "pending", role: "admin" }],
-    [rejectedId, { id: rejectedId, email: "rejected@example.com", passwordHash: "private-hash", approvalStatus: "rejected", role: "member" }],
-    [rejectionTargetId, { id: rejectionTargetId, email: "reject-target@example.com", passwordHash: "private-hash", approvalStatus: "pending", role: "member" }],
+    [
+      pendingId,
+      {
+        id: pendingId,
+        email: "pending@example.com",
+        passwordHash: "private-hash",
+        approvalStatus: "pending",
+        role: "member",
+      },
+    ],
+    [
+      memberId,
+      {
+        id: memberId,
+        email: "member@example.com",
+        passwordHash: "private-hash",
+        approvalStatus: "approved",
+        role: "member",
+      },
+    ],
+    [
+      adminId,
+      {
+        id: adminId,
+        email: "admin@example.com",
+        passwordHash: "private-hash",
+        approvalStatus: "pending",
+        role: "admin",
+      },
+    ],
+    [
+      rejectedId,
+      {
+        id: rejectedId,
+        email: "rejected@example.com",
+        passwordHash: "private-hash",
+        approvalStatus: "rejected",
+        role: "member",
+      },
+    ],
+    [
+      rejectionTargetId,
+      {
+        id: rejectionTargetId,
+        email: "reject-target@example.com",
+        passwordHash: "private-hash",
+        approvalStatus: "pending",
+        role: "member",
+      },
+    ],
   ]);
   const users: UserRepository = {
-    async findById(id) { return records.get(id); },
-    async findByEmail(email) { return [...records.values()].find((user) => user.email === email); },
-    async create() { return undefined; },
+    async findById(id) {
+      return records.get(id);
+    },
+    async findByEmail(email) {
+      return [...records.values()].find((user) => user.email === email);
+    },
+    async create() {
+      return undefined;
+    },
     async findPending() {
-      return [...records.values()].filter((user) => user.approvalStatus === "pending")
+      return [...records.values()]
+        .filter((user) => user.approvalStatus === "pending")
         .map(({ id, email, approvalStatus }) => ({ id, email, approvalStatus }));
     },
     async approvePending(id) {
@@ -56,7 +108,8 @@ function fixture() {
     },
   };
   const app = buildApp({ logger: false, userRepository: users, jwtSecret });
-  const cookieFor = (id: string) => `innova_auth=${app.jwt.sign({ sub: id }, { expiresIn: "15m" })}`;
+  const cookieFor = (id: string) =>
+    `innova_auth=${app.jwt.sign({ sub: id }, { expiresIn: "15m" })}`;
   return { app, records, cookieFor };
 }
 
@@ -72,24 +125,42 @@ test("admin approval is role-protected and activates an existing pending session
   assert.equal(unauthenticatedList.statusCode, 401);
   assert.equal(unauthenticatedList.json().error.code, "UNAUTHORIZED");
 
-  const memberList = await app.inject({ method: "GET", url: "/api/admin/users/pending", headers: { cookie: memberCookie } });
+  const memberList = await app.inject({
+    method: "GET",
+    url: "/api/admin/users/pending",
+    headers: { cookie: memberCookie },
+  });
   assert.equal(memberList.statusCode, 403);
   assert.equal(memberList.json().error.code, "FORBIDDEN");
 
-  const memberApproval = await app.inject({ method: "POST", url: `/api/admin/users/${pendingId}/approve`, headers: { cookie: memberCookie } });
+  const memberApproval = await app.inject({
+    method: "POST",
+    url: `/api/admin/users/${pendingId}/approve`,
+    headers: { cookie: memberCookie },
+  });
   assert.equal(memberApproval.statusCode, 403);
   assert.equal(memberApproval.json().error.code, "FORBIDDEN");
 
-  const adminList = await app.inject({ method: "GET", url: "/api/admin/users/pending", headers: { cookie: adminCookie } });
+  const adminList = await app.inject({
+    method: "GET",
+    url: "/api/admin/users/pending",
+    headers: { cookie: adminCookie },
+  });
   assert.equal(adminList.statusCode, 200);
-  assert.deepEqual(adminList.json(), { users: [
-    { id: pendingId, email: "pending@example.com", approvalStatus: "pending" },
-    { id: adminId, email: "admin@example.com", approvalStatus: "pending" },
-    { id: rejectionTargetId, email: "reject-target@example.com", approvalStatus: "pending" },
-  ] });
+  assert.deepEqual(adminList.json(), {
+    users: [
+      { id: pendingId, email: "pending@example.com", approvalStatus: "pending" },
+      { id: adminId, email: "admin@example.com", approvalStatus: "pending" },
+      { id: rejectionTargetId, email: "reject-target@example.com", approvalStatus: "pending" },
+    ],
+  });
 
   const approvalUrl = `/api/admin/users/${pendingId}/approve`;
-  const approved = await app.inject({ method: "POST", url: approvalUrl, headers: { cookie: adminCookie } });
+  const approved = await app.inject({
+    method: "POST",
+    url: approvalUrl,
+    headers: { cookie: adminCookie },
+  });
   assert.equal(approved.statusCode, 200);
   assert.deepEqual(approved.json().user, {
     id: pendingId,
@@ -99,12 +170,20 @@ test("admin approval is role-protected and activates an existing pending session
   });
   assert.equal(records.get(pendingId)?.role, "member");
 
-  const repeatedApproval = await app.inject({ method: "POST", url: approvalUrl, headers: { cookie: adminCookie } });
+  const repeatedApproval = await app.inject({
+    method: "POST",
+    url: approvalUrl,
+    headers: { cookie: adminCookie },
+  });
   assert.equal(repeatedApproval.statusCode, 200);
   assert.deepEqual(repeatedApproval.json(), approved.json());
 
   const rejectionUrl = `/api/admin/users/${rejectionTargetId}/reject`;
-  const rejection = await app.inject({ method: "POST", url: rejectionUrl, headers: { cookie: adminCookie } });
+  const rejection = await app.inject({
+    method: "POST",
+    url: rejectionUrl,
+    headers: { cookie: adminCookie },
+  });
   assert.equal(rejection.statusCode, 200);
   assert.deepEqual(rejection.json().user, {
     id: rejectionTargetId,
@@ -121,7 +200,11 @@ test("rejection cannot be undone by stale approval, and rejected admins lose eve
   await app.ready();
 
   const headers = { cookie: cookieFor(adminId) };
-  const staleApproval = await app.inject({ method: "POST", url: `/api/admin/users/${rejectedId}/approve`, headers });
+  const staleApproval = await app.inject({
+    method: "POST",
+    url: `/api/admin/users/${rejectedId}/approve`,
+    headers,
+  });
   assert.equal(staleApproval.statusCode, 409);
   assert.equal(staleApproval.json().error.code, "BUSINESS_RULE_VIOLATION");
   assert.equal(records.get(rejectedId)?.approvalStatus, "rejected");
@@ -148,14 +231,40 @@ test("distributed lock returns 409 CONFLICT when another admin status transition
   });
 
   const records = new Map<string, UserRecord>([
-    [pendingId, { id: pendingId, email: "pending@example.com", passwordHash: "private-hash", approvalStatus: "pending", role: "member" }],
-    [adminId, { id: adminId, email: "admin@example.com", passwordHash: "private-hash", approvalStatus: "approved", role: "admin" }],
+    [
+      pendingId,
+      {
+        id: pendingId,
+        email: "pending@example.com",
+        passwordHash: "private-hash",
+        approvalStatus: "pending",
+        role: "member",
+      },
+    ],
+    [
+      adminId,
+      {
+        id: adminId,
+        email: "admin@example.com",
+        passwordHash: "private-hash",
+        approvalStatus: "approved",
+        role: "admin",
+      },
+    ],
   ]);
   const users: UserRepository = {
-    async findById(id) { return records.get(id); },
-    async findByEmail(email) { return [...records.values()].find((user) => user.email === email); },
-    async create() { return undefined; },
-    async findPending() { return []; },
+    async findById(id) {
+      return records.get(id);
+    },
+    async findByEmail(email) {
+      return [...records.values()].find((user) => user.email === email);
+    },
+    async create() {
+      return undefined;
+    },
+    async findPending() {
+      return [];
+    },
     async approvePending(id) {
       approveEntered();
       await new Promise<void>((resolve) => {
@@ -181,10 +290,18 @@ test("distributed lock returns 409 CONFLICT when another admin status transition
   await app.ready();
 
   const headers = { cookie: `innova_auth=${app.jwt.sign({ sub: adminId }, { expiresIn: "15m" })}` };
-  const inFlightApprove = app.inject({ method: "POST", url: `/api/admin/users/${pendingId}/approve`, headers });
+  const inFlightApprove = app.inject({
+    method: "POST",
+    url: `/api/admin/users/${pendingId}/approve`,
+    headers,
+  });
   await approveEnteredPromise;
 
-  const concurrentReject = await app.inject({ method: "POST", url: `/api/admin/users/${pendingId}/reject`, headers });
+  const concurrentReject = await app.inject({
+    method: "POST",
+    url: `/api/admin/users/${pendingId}/reject`,
+    headers,
+  });
   assert.equal(concurrentReject.statusCode, 409);
   assert.equal(concurrentReject.json().error.code, "CONFLICT");
 
@@ -231,21 +348,58 @@ test("admin approval and rejection fan out status-changed events 1:N, tolerate p
         : url.includes("finance.internal")
           ? "finance"
           : "ai";
-      deliveredByTarget.get(target)?.push(`${event.eventId}:${event.payload.userId}:${event.payload.currentStatus}`);
+      deliveredByTarget
+        .get(target)
+        ?.push(`${event.eventId}:${event.payload.userId}:${event.payload.currentStatus}`);
       return new Response(JSON.stringify({ status: "processed" }), { status: 200 });
     },
   });
 
   const records = new Map<string, UserRecord>([
-    [pendingId, { id: pendingId, email: "pending@example.com", passwordHash: "private-hash", approvalStatus: "pending", role: "member" }],
-    [rejectionTargetId, { id: rejectionTargetId, email: "reject@example.com", passwordHash: "private-hash", approvalStatus: "pending", role: "member" }],
-    [adminId, { id: adminId, email: "admin@example.com", passwordHash: "private-hash", approvalStatus: "approved", role: "admin" }],
+    [
+      pendingId,
+      {
+        id: pendingId,
+        email: "pending@example.com",
+        passwordHash: "private-hash",
+        approvalStatus: "pending",
+        role: "member",
+      },
+    ],
+    [
+      rejectionTargetId,
+      {
+        id: rejectionTargetId,
+        email: "reject@example.com",
+        passwordHash: "private-hash",
+        approvalStatus: "pending",
+        role: "member",
+      },
+    ],
+    [
+      adminId,
+      {
+        id: adminId,
+        email: "admin@example.com",
+        passwordHash: "private-hash",
+        approvalStatus: "approved",
+        role: "admin",
+      },
+    ],
   ]);
   const users: UserRepository = {
-    async findById(id) { return records.get(id); },
-    async findByEmail(email) { return [...records.values()].find((user) => user.email === email); },
-    async create() { return undefined; },
-    async findPending() { return []; },
+    async findById(id) {
+      return records.get(id);
+    },
+    async findByEmail(email) {
+      return [...records.values()].find((user) => user.email === email);
+    },
+    async create() {
+      return undefined;
+    },
+    async findPending() {
+      return [];
+    },
     async approvePending(id) {
       const user = records.get(id);
       if (!user || user.approvalStatus !== "pending") return undefined;
@@ -274,9 +428,17 @@ test("admin approval and rejection fan out status-changed events 1:N, tolerate p
   const headers = { cookie: `innova_auth=${app.jwt.sign({ sub: adminId }, { expiresIn: "15m" })}` };
 
   // 1. Approve fans out once to all 3 subscribers; repeated approve skips duplicate publish
-  const approveRes = await app.inject({ method: "POST", url: `/api/admin/users/${pendingId}/approve`, headers });
+  const approveRes = await app.inject({
+    method: "POST",
+    url: `/api/admin/users/${pendingId}/approve`,
+    headers,
+  });
   assert.equal(approveRes.statusCode, 200);
-  const repeatRes = await app.inject({ method: "POST", url: `/api/admin/users/${pendingId}/approve`, headers });
+  const repeatRes = await app.inject({
+    method: "POST",
+    url: `/api/admin/users/${pendingId}/approve`,
+    headers,
+  });
   assert.equal(repeatRes.statusCode, 200);
 
   for (const target of ["learning", "finance", "ai"]) {
@@ -286,7 +448,11 @@ test("admin approval and rejection fan out status-changed events 1:N, tolerate p
 
   // 2. Partial consumer outage (finance 503): learning & ai still receive rejection, finance dead-lettered after retries
   failFinance = true;
-  const rejectRes = await app.inject({ method: "POST", url: `/api/admin/users/${rejectionTargetId}/reject`, headers });
+  const rejectRes = await app.inject({
+    method: "POST",
+    url: `/api/admin/users/${rejectionTargetId}/reject`,
+    headers,
+  });
   assert.equal(rejectRes.statusCode, 200);
 
   assert.equal(deliveredByTarget.get("learning")?.length, 2);
@@ -323,7 +489,9 @@ test("createUserRepository.findPending enforces default and clamped limit bounds
     },
   };
 
-  const repo = createUserRepository(fakeDb as unknown as Parameters<typeof createUserRepository>[0]);
+  const repo = createUserRepository(
+    fakeDb as unknown as Parameters<typeof createUserRepository>[0],
+  );
   await repo.findPending();
   await repo.findPending(25);
   await repo.findPending(0);

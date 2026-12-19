@@ -13,12 +13,7 @@ export class AiStreamError extends Error {
   readonly code?: ApiErrorCode;
   readonly retryAfterMs?: number;
 
-  constructor(
-    message: string,
-    status: number,
-    code?: ApiErrorCode,
-    retryAfterMs?: number,
-  ) {
+  constructor(message: string, status: number, code?: ApiErrorCode, retryAfterMs?: number) {
     super(message);
     this.name = "AiStreamError";
     this.status = status;
