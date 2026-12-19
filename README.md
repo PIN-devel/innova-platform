@@ -96,4 +96,6 @@ pnpm build        # 공유 계약/킷 빌드 후 전체 패키지 빌드
 pnpm typecheck    # 전체 패키지 TypeScript 타입 검사
 pnpm test         # 전체 단위 및 통합 테스트 실행
 pnpm lint         # Oxlint 기반 정적 분석
+pnpm format       # Oxfmt 기반 코드 자동 포맷
+pnpm format:check # Oxfmt 기반 포맷 검사
 ```
