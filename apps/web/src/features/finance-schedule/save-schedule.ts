@@ -1,10 +1,6 @@
 import type { QueryClient } from "@tanstack/react-query";
 import type { ScheduleCommand, ScheduleView } from "@innova/contracts";
-import {
-  assertSessionVersion,
-  subscribeSession,
-  isSessionTransitioning,
-} from "@/entities/auth/session-version";
+import { assertSessionVersion, runWithSessionScope } from "@/entities/auth/session-version";
 import { changeSchedule, readSchedule } from "@/entities/finance-schedule/api";
 import { scheduleKeys } from "@/entities/finance-schedule/queries";
 import { handleSessionApiError } from "@/features/auth/clear-protected-queries";
@@ -16,58 +12,43 @@ export async function saveSchedule(
   command: ScheduleCommand,
   signal: AbortSignal,
 ) {
-  const controller = new AbortController(),
-    abort = () => controller.abort();
-  signal.throwIfAborted();
-  assertSessionVersion(client, epoch);
-  signal.addEventListener("abort", abort, { once: true });
-  const stop = subscribeSession(client, () => {
-      try {
+  return runWithSessionScope(client, epoch, signal, async ({ signal: scopeSignal }) => {
+    const key = scheduleKeys.month(owner, epoch, month),
+      seed = (view: ScheduleView) => {
         assertSessionVersion(client, epoch);
-        if (isSessionTransitioning(client)) abort();
-      } catch {
-        abort();
-      }
-    }),
-    key = scheduleKeys.month(owner, epoch, month),
-    seed = (view: ScheduleView) => {
-      assertSessionVersion(client, epoch);
-      client.setQueryData<ScheduleView>(key, (old) =>
-        old && old.revision > view.revision ? old : view,
-      );
-    };
-  try {
-    await client.cancelQueries({ queryKey: scheduleKeys.owner(owner, epoch) });
-    assertSessionVersion(client, epoch);
-    controller.signal.throwIfAborted();
-    const result = await changeSchedule(owner, month, command, controller.signal);
-    assertSessionVersion(client, epoch);
-    controller.signal.throwIfAborted();
-    seed(result);
-    await client.invalidateQueries({
-      queryKey: scheduleKeys.owner(owner, epoch),
-      refetchType: "none",
-    });
+        client.setQueryData<ScheduleView>(key, (old) =>
+          old && old.revision > view.revision ? old : view,
+        );
+      };
     try {
-      const checked = await readSchedule(owner, month, controller.signal);
+      await client.cancelQueries({ queryKey: scheduleKeys.owner(owner, epoch) });
       assertSessionVersion(client, epoch);
-      controller.signal.throwIfAborted();
-      if (checked.revision < result.revision) throw Error("Stale schedule");
-      seed(checked);
-      return { revision: result.revision, verified: true };
+      scopeSignal.throwIfAborted();
+      const result = await changeSchedule(owner, month, command, scopeSignal);
+      assertSessionVersion(client, epoch);
+      scopeSignal.throwIfAborted();
+      seed(result);
+      await client.invalidateQueries({
+        queryKey: scheduleKeys.owner(owner, epoch),
+        refetchType: "none",
+      });
+      try {
+        const checked = await readSchedule(owner, month, scopeSignal);
+        assertSessionVersion(client, epoch);
+        scopeSignal.throwIfAborted();
+        if (checked.revision < result.revision) throw Error("Stale schedule");
+        seed(checked);
+        return { revision: result.revision, verified: true };
+      } catch (error) {
+        assertSessionVersion(client, epoch);
+        scopeSignal.throwIfAborted();
+        if (handleSessionApiError(client, error)) throw error;
+        return { revision: result.revision, verified: false };
+      }
     } catch (error) {
       assertSessionVersion(client, epoch);
-      controller.signal.throwIfAborted();
-      if (handleSessionApiError(client, error)) throw error;
-      return { revision: result.revision, verified: false };
+      handleSessionApiError(client, error);
+      throw error;
     }
-  } catch (error) {
-    assertSessionVersion(client, epoch);
-    handleSessionApiError(client, error);
-    throw error;
-  } finally {
-    controller.abort();
-    stop();
-    signal.removeEventListener("abort", abort);
-  }
+  });
 }

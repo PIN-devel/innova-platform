@@ -28,3 +28,41 @@ export function setSessionTransitioning(client: QueryClient, value: boolean) {
 export function assertSessionVersion(client: QueryClient, version: number) {
   if (getSessionVersion(client) !== version) throw new CancelledError({ silent: true });
 }
+
+export interface SessionScope {
+  signal: AbortSignal;
+  abort: () => void;
+  check: () => void;
+}
+
+export async function runWithSessionScope<T>(
+  client: QueryClient,
+  epoch: number,
+  signal: AbortSignal,
+  task: (scope: SessionScope) => Promise<T>,
+): Promise<T> {
+  signal.throwIfAborted();
+  assertSessionVersion(client, epoch);
+  const controller = new AbortController();
+  const abort = () => controller.abort();
+  signal.addEventListener("abort", abort, { once: true });
+  const stop = subscribeSession(client, () => {
+    try {
+      assertSessionVersion(client, epoch);
+      if (isSessionTransitioning(client)) abort();
+    } catch {
+      abort();
+    }
+  });
+  const check = () => {
+    assertSessionVersion(client, epoch);
+    controller.signal.throwIfAborted();
+  };
+  try {
+    return await task({ signal: controller.signal, abort, check });
+  } finally {
+    controller.abort();
+    stop();
+    signal.removeEventListener("abort", abort);
+  }
+}

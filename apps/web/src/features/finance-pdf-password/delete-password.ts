@@ -1,10 +1,6 @@
 import type { QueryClient } from "@tanstack/react-query";
 import type { PdfPasswordStatus } from "@innova/contracts";
-import {
-  assertSessionVersion,
-  subscribeSession,
-  isSessionTransitioning,
-} from "@/entities/auth/session-version";
+import { assertSessionVersion, runWithSessionScope } from "@/entities/auth/session-version";
 import { beginPdfPasswordAttempt, deletePdfPassword } from "@/entities/finance-pdf-password/api";
 import { pdfPasswordKeys } from "@/entities/finance-pdf-password/queries";
 import { handleSessionApiError } from "@/features/auth/clear-protected-queries";
@@ -17,54 +13,40 @@ export async function removeSavedPdfPassword(
   accountPassword: string,
   signal: AbortSignal,
 ) {
-  const controller = new AbortController(),
-    abort = () => controller.abort();
-  signal.throwIfAborted();
-  assertSessionVersion(client, epoch);
-  signal.addEventListener("abort", abort, { once: true });
-  const stop = subscribeSession(client, () => {
+  return runWithSessionScope(client, epoch, signal, async ({ signal: scopeSignal }) => {
     try {
+      const attempt = await beginPdfPasswordAttempt(
+        owner,
+        {
+          attemptId: crypto.randomUUID(),
+          expectedRevision: revision,
+          purpose: "delete",
+          ...(accountPassword ? { accountPassword } : {}),
+        },
+        scopeSignal,
+      );
       assertSessionVersion(client, epoch);
-      if (isSessionTransitioning(client)) abort();
-    } catch {
-      abort();
+      scopeSignal.throwIfAborted();
+      const result = await deletePdfPassword(
+        owner,
+        { attemptId: attempt.attemptId, expectedRevision: attempt.revision },
+        scopeSignal,
+      );
+      assertSessionVersion(client, epoch);
+      scopeSignal.throwIfAborted();
+      await client.cancelQueries({ queryKey: pdfPasswordKeys.all });
+      assertSessionVersion(client, epoch);
+      client.setQueryData<PdfPasswordStatus>(pdfPasswordKeys.status(owner, epoch), (old) =>
+        old && old.revision > result.revision ? old : result,
+      );
+      notifyPdfPasswordChange();
+      return { deleted: !result.stored };
+    } catch (error) {
+      assertSessionVersion(client, epoch);
+      handleSessionApiError(client, error);
+      throw error;
+    } finally {
+      accountPassword = "";
     }
   });
-  try {
-    const attempt = await beginPdfPasswordAttempt(
-      owner,
-      {
-        attemptId: crypto.randomUUID(),
-        expectedRevision: revision,
-        purpose: "delete",
-        ...(accountPassword ? { accountPassword } : {}),
-      },
-      controller.signal,
-    );
-    assertSessionVersion(client, epoch);
-    controller.signal.throwIfAborted();
-    const result = await deletePdfPassword(
-      owner,
-      { attemptId: attempt.attemptId, expectedRevision: attempt.revision },
-      controller.signal,
-    );
-    assertSessionVersion(client, epoch);
-    controller.signal.throwIfAborted();
-    await client.cancelQueries({ queryKey: pdfPasswordKeys.all });
-    assertSessionVersion(client, epoch);
-    client.setQueryData<PdfPasswordStatus>(pdfPasswordKeys.status(owner, epoch), (old) =>
-      old && old.revision > result.revision ? old : result,
-    );
-    notifyPdfPasswordChange();
-    return { deleted: !result.stored };
-  } catch (error) {
-    assertSessionVersion(client, epoch);
-    handleSessionApiError(client, error);
-    throw error;
-  } finally {
-    accountPassword = "";
-    controller.abort();
-    stop();
-    signal.removeEventListener("abort", abort);
-  }
 }
