@@ -24,36 +24,32 @@ import { scheduleKeys } from "@/entities/finance-schedule/queries";
 
 import { pdfPasswordKeys } from "@/entities/finance-pdf-password/queries";
 
+export const PROTECTED_QUERY_KEY_PREFIXES = [
+  transactionKeys.all,
+  adminUserKeys.all,
+  examBankKeys.all,
+  curriculumKeys.all,
+  financeRawKeys.all,
+  businessKeys.all,
+  classificationKeys.all,
+  reviewKeys.all,
+  analysisKeys.all,
+  scheduleKeys.all,
+  pdfPasswordKeys.all,
+] as const;
+
 export function isProtectedQueryKey(key: readonly unknown[]) {
-  return [
-    transactionKeys.all,
-    adminUserKeys.all,
-    examBankKeys.all,
-    curriculumKeys.all,
-    financeRawKeys.all,
-    businessKeys.all,
-    classificationKeys.all,
-    reviewKeys.all,
-    analysisKeys.all,
-    scheduleKeys.all,
-    pdfPasswordKeys.all,
-  ].some((prefix) => prefix.every((part, index) => key[index] === part));
+  return PROTECTED_QUERY_KEY_PREFIXES.some((prefix) =>
+    prefix.every((part, index) => key[index] === part),
+  );
 }
 
 export function clearProtectedQueries(queryClient: QueryClient) {
   advanceSessionVersion(queryClient);
-  queryClient.removeQueries({ queryKey: transactionKeys.all });
   queryClient.getMutationCache().clear();
-  queryClient.removeQueries({ queryKey: adminUserKeys.all });
-  queryClient.removeQueries({ queryKey: examBankKeys.all });
-  queryClient.removeQueries({ queryKey: curriculumKeys.all });
-  queryClient.removeQueries({ queryKey: financeRawKeys.all });
-  queryClient.removeQueries({ queryKey: businessKeys.all });
-  queryClient.removeQueries({ queryKey: classificationKeys.all });
-  queryClient.removeQueries({ queryKey: reviewKeys.all });
-  queryClient.removeQueries({ queryKey: analysisKeys.all });
-  queryClient.removeQueries({ queryKey: scheduleKeys.all });
-  queryClient.removeQueries({ queryKey: pdfPasswordKeys.all });
+  for (const queryKey of PROTECTED_QUERY_KEY_PREFIXES) {
+    queryClient.removeQueries({ queryKey });
+  }
 }
 
 export function cacheAuthenticatedUser(queryClient: QueryClient, user: AuthUser) {

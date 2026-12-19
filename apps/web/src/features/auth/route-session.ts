@@ -25,24 +25,26 @@ import {
 export type Access = "public" | "exam" | "admin" | "pending" | "rejected" | "ai";
 type Scope = { user: AuthUser | null; epoch: number; error?: unknown };
 export const sessionContext = createContext<Scope>();
+export const SAFE_RETURN_TO_PATHS = [
+  "/exam",
+  "/admin/users",
+  "/",
+  "/ai",
+  "/motifin/import",
+  "/motifin/review",
+  "/motifin/spending",
+  "/motifin/analysis",
+  "/motifin/schedule",
+  "/motifin/security",
+  "/motifin/transactions",
+] as const;
+
 export function safeReturnTo(value: string | null) {
   if (!value || !value.startsWith("/") || value.startsWith("//") || value.includes("\\"))
     return "/exam";
   const url = new URL(value, "https://innova.invalid");
   return url.origin === "https://innova.invalid" &&
-    [
-      "/exam",
-      "/admin/users",
-      "/",
-      "/ai",
-      "/motifin/import",
-      "/motifin/review",
-      "/motifin/spending",
-      "/motifin/analysis",
-      "/motifin/schedule",
-      "/motifin/security",
-      "/motifin/transactions",
-    ].includes(url.pathname)
+    (SAFE_RETURN_TO_PATHS as readonly string[]).includes(url.pathname)
     ? `${url.pathname}${url.search}`
     : "/exam";
 }
