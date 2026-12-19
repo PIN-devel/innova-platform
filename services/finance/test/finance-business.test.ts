@@ -1,10 +1,7 @@
 import assert from 'node:assert/strict';
 import {test} from 'node:test';
-import {readFile} from 'node:fs/promises';
 import {randomUUID} from 'node:crypto';
-import {PGlite} from '@electric-sql/pglite';
-import {drizzle} from 'drizzle-orm/neon-http';
-import type {NeonQueryFunction} from '@neondatabase/serverless';
+import {createPgliteDatabase} from './fixtures/pglite.js';
 import {createFinanceRawRepository} from '../src/db/finance-raw.js';
 import {createFinanceBusinessRepository,createBusinessFingerprint} from '../src/db/finance-business.js';
 import {createRawCipher} from '../src/finance-raw-crypto.js';
@@ -13,13 +10,8 @@ import type {UserLookup} from '../src/db/users.js';
 import {bankSource,cardSource} from './fixtures/finance-raw.js';
 import type {FinanceRawDocument} from '@innova/contracts';
 async function fixture(){
- const pg=new PGlite();
- const journal=JSON.parse(await readFile(new URL('../drizzle/meta/_journal.json',import.meta.url),'utf8'));
- for(const e of journal.entries)await pg.exec(await readFile(new URL(`../drizzle/${e.tag}.sql`,import.meta.url),'utf8'));
+ const {pg,db}=await createPgliteDatabase();
  const owner=randomUUID(),other=randomUUID(),admin=randomUUID();
- 
- const query=async(sql:string,params:unknown[],options?:{arrayMode?:boolean})=>{const result=await pg.query(sql,params);return {...result,rowCount:result.affectedRows??result.rows.length,rows:options?.arrayMode?result.rows.map(r=>Object.values(r as object)):result.rows};};
- const db=drizzle({client:Object.assign(query,{query}) as unknown as NeonQueryFunction<false,false>});
  const cipher=createRawCipher('cd'.repeat(32)),raw=createFinanceRawRepository(db,cipher),business=createFinanceBusinessRepository(db,raw,cipher,createBusinessFingerprint('cd'.repeat(32)));
  const save=async(document:FinanceRawDocument,actor=owner)=>(await raw.import(actor,{batchId:randomUUID(),document})).file.id;
  return {pg,db,cipher,owner,other,admin,raw,business,save};

@@ -1,11 +1,8 @@
 import assert from "node:assert/strict";
-import { readFile } from "node:fs/promises";
 import { test } from "node:test";
-import { PGlite } from "@electric-sql/pglite";
-import type { NeonQueryFunction } from "@neondatabase/serverless";
-import { drizzle } from "drizzle-orm/neon-http";
 import { createCurriculumRepository } from "../src/db/curriculum.js";
 import { createSyntheticCurriculum } from "./fixtures/curriculum-bundle.js";
+import { createPgliteDatabase, type PgliteNeonQuery } from "./fixtures/pglite.js";
 
 const tables = [
   "exam_subjects", "exam_source_documents", "exam_chapters", "exam_sections", "exam_source_blocks",
@@ -13,31 +10,16 @@ const tables = [
 ];
 
 test("Curriculum migration and production Neon batch importer execute against embedded PostgreSQL", async (t) => {
-  const pg = new PGlite();
-  t.after(() => pg.close());
-  const journal = JSON.parse(await readFile(new URL("../drizzle/meta/_journal.json", import.meta.url), "utf8")) as { entries: { tag: string }[] };
-  for (const entry of journal.entries) await pg.exec(await readFile(new URL(`../drizzle/${entry.tag}.sql`, import.meta.url), "utf8"));
-
   // Replace only the Neon transport. Production Drizzle query builders, batch
   // driver and migration SQL execute unchanged in a real PostgreSQL transaction.
-  type Query = { sql: string; params: unknown[] };
-  const batches: Query[][] = [];
-  const query = (sql: string, params: unknown[]) => ({ sql, params });
-  const client = Object.assign(query, {
-    query,
-    async transaction(queries: Query[]) {
+  const batches: PgliteNeonQuery[][] = [];
+  const { pg, db } = await createPgliteDatabase({
+    testContext: t,
+    onTransaction: (queries) => {
       batches.push(queries);
-      return pg.transaction(async (tx) => {
-        const results = [];
-        for (const q of queries) {
-          const result = await tx.query(q.sql, q.params);
-          results.push({ ...result, rowCount: result.affectedRows ?? 0 });
-        }
-        return results;
-      });
     },
-  }) as unknown as NeonQueryFunction<false, false>;
-  const repository = createCurriculumRepository(drizzle({ client }));
+  });
+  const repository = createCurriculumRepository(db);
   const bundle = createSyntheticCurriculum();
   const other = createSyntheticCurriculum("synthetic-design");
   const importBundle = (input: unknown, expectedSubjectId = bundle.subject.id) => repository.importBundle(input, { expectedSubjectId });

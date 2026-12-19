@@ -1,10 +1,8 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { createHash, randomUUID } from 'node:crypto';
-import { readFile } from 'node:fs/promises';
-import { PGlite } from '@electric-sql/pglite';
-import { drizzle } from 'drizzle-orm/neon-http';
-import type { NeonQueryFunction } from '@neondatabase/serverless';
+import type { PGlite } from '@electric-sql/pglite';
+import { createPgliteDatabase } from './fixtures/pglite.js';
 import { manualSaveSchema } from '@innova/contracts';
 import { createFinanceRawRepository } from '../src/db/finance-raw.js';
 import { createFinanceBusinessRepository, createBusinessFingerprint } from '../src/db/finance-business.js';
@@ -49,30 +47,8 @@ const ownerScopedFinanceTables = [
 const RAW_KEY = 'ac'.repeat(32);
 const PDF_KEYRING = JSON.stringify({ v1: 'cd'.repeat(32), v2: 'ef'.repeat(32) });
 
-async function applyMigrations(pg: PGlite, relativeDrizzleDir: string) {
-  const journal = JSON.parse(await readFile(new URL(`${relativeDrizzleDir}/meta/_journal.json`, import.meta.url), 'utf8'));
-  for (const entry of journal.entries) {
-    await pg.exec(await readFile(new URL(`${relativeDrizzleDir}/${entry.tag}.sql`, import.meta.url), 'utf8'));
-  }
-}
-
-async function createServicePg(relativeDrizzleDir: string) {
-  const pg = new PGlite();
-  await applyMigrations(pg, relativeDrizzleDir);
-  return pg;
-}
-
 async function financeDatabase(activePdfKeyVersion = 'v1') {
-  const pg = await createServicePg('../drizzle');
-  const query = async (sql: string, params: unknown[], options?: { arrayMode?: boolean }) => {
-    const r = await pg.query(sql, params);
-    return {
-      ...r,
-      rowCount: r.affectedRows ?? r.rows.length,
-      rows: options?.arrayMode ? r.rows.map((row) => Object.values(row as object)) : r.rows,
-    };
-  };
-  const db = drizzle({ client: Object.assign(query, { query }) as unknown as NeonQueryFunction<false, false> });
+  const { pg, db } = await createPgliteDatabase();
   const cipher = createRawCipher(RAW_KEY);
   const fingerprint = createBusinessFingerprint(RAW_KEY);
   const raw = createFinanceRawRepository(db, cipher);
@@ -148,8 +124,8 @@ test('isolated synthetic financial restore reapplies deletion exclusions', async
 test('selective finance owner restore preserves newer auth, learning and unaffected finance owner state', async (t) => {
   // Simulate 3 separate MSA databases (`innova_auth`, `innova_learning`, `innova_finance`) at live `now`
   // plus an isolated PITR branch of `innova_finance` from timestamp T (< now).
-  const liveAuth = await createServicePg('../../auth/drizzle');
-  const liveLearning = await createServicePg('../../learning/drizzle');
+  const liveAuth = (await createPgliteDatabase({ drizzleDir: new URL('../../auth/drizzle/', import.meta.url) })).pg;
+  const liveLearning = (await createPgliteDatabase({ drizzleDir: new URL('../../learning/drizzle/', import.meta.url) })).pg;
   const liveFinance = await financeDatabase();
   const pitrFinance = await financeDatabase();
   const isolatedFinance = await financeDatabase();

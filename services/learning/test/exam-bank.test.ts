@@ -1,11 +1,8 @@
 import assert from "node:assert/strict";
 import { randomUUID } from "node:crypto";
-import { readFile } from "node:fs/promises";
 import { test } from "node:test";
-import { PGlite } from "@electric-sql/pglite";
 import type { ExamBank } from "@innova/contracts";
-import type { NeonQueryFunction } from "@neondatabase/serverless";
-import { drizzle } from "drizzle-orm/neon-http";
+import { createPgliteDatabase } from "./fixtures/pglite.js";
 import { buildApp } from "../src/app.js";
 import type { CurriculumReadRepository } from "../src/db/curriculum-read.js";
 import { createExamRepository, DEFAULT_EXAM_BANK_ID } from "../src/db/exam.js";
@@ -64,20 +61,7 @@ function makeBank(subject: string, conceptId = "concept-1"): ExamBank {
 }
 
 async function createPgliteExamFixture() {
-  const pg = new PGlite();
-  const journal = JSON.parse(await readFile(new URL("../drizzle/meta/_journal.json", import.meta.url), "utf8"));
-  for (const entry of journal.entries) {
-    await pg.exec(await readFile(new URL(`../drizzle/${entry.tag}.sql`, import.meta.url), "utf8"));
-  }
-  const query = async (sqlText: string, params: unknown[], options?: { arrayMode?: boolean }) => {
-    const result = await pg.query(sqlText, params);
-    return {
-      ...result,
-      rowCount: result.affectedRows ?? result.rows.length,
-      rows: options?.arrayMode ? result.rows.map((row) => Object.values(row as object)) : result.rows,
-    };
-  };
-  const db = drizzle({ client: Object.assign(query, { query }) as unknown as NeonQueryFunction<false, false> });
+  const { pg, db } = await createPgliteDatabase();
   return { pg, db, repo: createExamRepository(db) };
 }
 

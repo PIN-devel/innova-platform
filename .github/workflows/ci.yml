@@ -40,6 +40,8 @@ jobs:
         run: pnpm typecheck
 
       - name: Test
+        env:
+          npm_config_workspace_concurrency: "2"
         run: pnpm test
 
       - name: Lint

@@ -1,10 +1,7 @@
 import assert from 'node:assert/strict';
 import {test} from 'node:test';
-import {readFile} from 'node:fs/promises';
 import {randomUUID} from 'node:crypto';
-import {PGlite} from '@electric-sql/pglite';
-import {drizzle} from 'drizzle-orm/neon-http';
-import type {NeonQueryFunction} from '@neondatabase/serverless';
+import {createPgliteDatabase} from './fixtures/pglite.js';
 import {unzipSync,strFromU8} from 'fflate';
 import {buildFinanceAnalysis,manualSaveSchema,manualInputSchema,financeExportSchema} from '@innova/contracts';
 import {createFinanceRawRepository} from '../src/db/finance-raw.js';
@@ -21,11 +18,9 @@ import type {UserLookup} from '../src/db/users.js';
 import {createApplicationLogger} from '@innova/auth-kit';
 import {cardSource,bankSource} from './fixtures/finance-raw.js';
 async function fixture(){
- const pg=new PGlite(),journal=JSON.parse(await readFile(new URL('../drizzle/meta/_journal.json',import.meta.url),'utf8'));
- for(const e of journal.entries)await pg.exec(await readFile(new URL(`../drizzle/${e.tag}.sql`,import.meta.url),'utf8'));
+ const {pg,db}=await createPgliteDatabase();
  const owner=randomUUID(),other=randomUUID();
- const query=async(text:string,params:unknown[],options?:{arrayMode?:boolean})=>{const r=await pg.query(text,params);return {...r,rowCount:r.affectedRows??r.rows.length,rows:options?.arrayMode?r.rows.map(row=>Object.values(row as object)):r.rows};};
- const db=drizzle({client:Object.assign(query,{query}) as unknown as NeonQueryFunction<false,false>}),cipher=createRawCipher('ce'.repeat(32)),fingerprint=createBusinessFingerprint('ce'.repeat(32)),raw=createFinanceRawRepository(db,cipher),business=createFinanceBusinessRepository(db,raw,cipher,fingerprint),manual=createFinanceManualRepository(db,cipher,fingerprint),classification=createFinanceClassificationRepository(db,business,cipher,manual),review=createFinanceReviewRepository(business,classification,manual),schedule=createFinanceScheduleRepository(db,business,classification,cipher,manual),transactions=createFinanceTransactionRepository(db,business,manual,classification,cipher,fingerprint),exporter=createFinanceExport(db,business,manual,classification,raw);
+ const cipher=createRawCipher('ce'.repeat(32)),fingerprint=createBusinessFingerprint('ce'.repeat(32)),raw=createFinanceRawRepository(db,cipher),business=createFinanceBusinessRepository(db,raw,cipher,fingerprint),manual=createFinanceManualRepository(db,cipher,fingerprint),classification=createFinanceClassificationRepository(db,business,cipher,manual),review=createFinanceReviewRepository(business,classification,manual),schedule=createFinanceScheduleRepository(db,business,classification,cipher,manual),transactions=createFinanceTransactionRepository(db,business,manual,classification,cipher,fingerprint),exporter=createFinanceExport(db,business,manual,classification,raw);
  const input=(type='expense',amount='1200')=>manualSaveSchema.parse({id:randomUUID(),expectedRevision:0,operationId:randomUUID(),input:{date:'2026-01-10',type,amount,description:'synthetic manual',note:'PRIVATE NOTE'}});
  return {pg,db,cipher,fingerprint,owner,other,raw,business,manual,classification,review,schedule,transactions,exporter,input};
 }

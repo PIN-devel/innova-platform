@@ -1,10 +1,7 @@
 import assert from 'node:assert/strict';
 import {test} from 'node:test';
-import {readFile} from 'node:fs/promises';
 import {randomUUID} from 'node:crypto';
-import {PGlite} from '@electric-sql/pglite';
-import {drizzle} from 'drizzle-orm/neon-http';
-import type {NeonQueryFunction} from '@neondatabase/serverless';
+import {createPgliteDatabase} from './fixtures/pglite.js';
 import {bankRawColumns,financeRawDocumentSchema,type FinanceRawImport} from '@innova/contracts';
 import {createFinanceRawRepository,FINANCE_RAW_FILES_LIMIT} from '../src/db/finance-raw.js';
 import {createRawCipher} from '../src/finance-raw-crypto.js';
@@ -14,15 +11,8 @@ import {createApplicationLogger} from '@innova/auth-kit';
 const owner=randomUUID(),other=randomUUID(),admin=randomUUID(),pending=randomUUID();
 const input=():FinanceRawImport=>({batchId:randomUUID(),document:financeRawDocumentSchema.parse({kind:'kb-bank-pdf',fileHash:'a'.repeat(64),parserVersion:'kb-raw-v1',metadata:[{key:'synthetic',value:'SYNTHETIC_PRIVATE_MARKER',page:1}],rows:[{sequence:1,page:1,sourceRow:1,kind:'transaction',cells:bankRawColumns.map((column,i)=>({column,value:i===6?null:i===3?'0':i===4?'100':i===5?'100':'synthetic',type:i===6?'blank':'text'}))}]})});
 async function fixture(){
- const pg=new PGlite();
- const journal=JSON.parse(await readFile(new URL('../drizzle/meta/_journal.json',import.meta.url),'utf8'));
- for(const e of journal.entries)await pg.exec(await readFile(new URL(`../drizzle/${e.tag}.sql`,import.meta.url),'utf8'));
- 
- const query=async(sql:string,params:unknown[],options?:{arrayMode?:boolean})=>{
-  const result=await pg.query(sql,params);return {...result,rowCount:result.affectedRows??result.rows.length,rows:options?.arrayMode?result.rows.map(r=>Object.values(r as object)):result.rows};
- };
- const client=Object.assign(query,{query}) as unknown as NeonQueryFunction<false,false>;
- const repo=createFinanceRawRepository(drizzle({client}),createRawCipher('ab'.repeat(32)));
+ const {pg,db}=await createPgliteDatabase();
+ const repo=createFinanceRawRepository(db,createRawCipher('ab'.repeat(32)));
  return {pg,repo};
 }
 test('Raw migration/repository preserve cells, encrypt, isolate owner, and retry atomically',async t=>{

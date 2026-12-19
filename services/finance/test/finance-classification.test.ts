@@ -1,10 +1,7 @@
 import assert from 'node:assert/strict';
 import {test} from 'node:test';
-import {readFile} from 'node:fs/promises';
 import {randomUUID} from 'node:crypto';
-import {PGlite} from '@electric-sql/pglite';
-import {drizzle} from 'drizzle-orm/neon-http';
-import type {NeonQueryFunction} from '@neondatabase/serverless';
+import {createPgliteDatabase} from './fixtures/pglite.js';
 import {applyClassification,classificationCommandSchema,classificationView,emptyClassification,type BusinessDetail,type ClassificationCommand,type ClassificationEdit,type ClassificationState} from '@innova/contracts';
 import {normalizeRaw} from '../src/finance-business/normalize.js';
 import {createFinanceRawRepository} from '../src/db/finance-raw.js';
@@ -51,9 +48,9 @@ test('unknown installments and bank cash cannot become freely editable consumpti
  const detail=source();detail.events[0]!.reason='unknown-purchase';detail.events[0]!.consumptionAmount=null;const state=emptyClassification();assert.equal(classificationView(state,[detail]).transactions[0]!.eligible,false);assert.equal(classificationView(state,[detail]).summary.total,'0');
  const bank=structuredClone(detail);bank.document.kind='kb-bank-pdf';assert.equal(classificationView(state,[bank]).transactions.length,0);
 });
-async function fixture(){const pg=new PGlite(),journal=JSON.parse(await readFile(new URL('../drizzle/meta/_journal.json',import.meta.url),'utf8'));for(const e of journal.entries)await pg.exec(await readFile(new URL(`../drizzle/${e.tag}.sql`,import.meta.url),'utf8'));
+async function fixture(){const {pg,db}=await createPgliteDatabase();
  const owner=randomUUID(),other=randomUUID(),admin=randomUUID();
- const query=async(sql:string,params:unknown[],options?:{arrayMode?:boolean})=>{const r=await pg.query(sql,params);return {...r,rowCount:r.affectedRows??r.rows.length,rows:options?.arrayMode?r.rows.map(r=>Object.values(r as object)):r.rows};};const db=drizzle({client:Object.assign(query,{query}) as unknown as NeonQueryFunction<false,false>}),cipher=createRawCipher('ef'.repeat(32)),raw=createFinanceRawRepository(db,cipher),business=createFinanceBusinessRepository(db,raw,cipher,createBusinessFingerprint('ef'.repeat(32))),repository=createFinanceClassificationRepository(db,business,cipher);
+ const cipher=createRawCipher('ef'.repeat(32)),raw=createFinanceRawRepository(db,cipher),business=createFinanceBusinessRepository(db,raw,cipher,createBusinessFingerprint('ef'.repeat(32))),repository=createFinanceClassificationRepository(db,business,cipher);
  const rawId=(await raw.import(owner,{batchId:randomUUID(),document:cardSource()})).file.id,detail=await business.process(owner,rawId);return {pg,db,cipher,owner,other,admin,raw,business,repository,rawId,detail};}
 test('classification SQL atomically stores encrypted history, concurrent CAS and operation idempotency',async t=>{
  const f=await fixture();t.after(()=>f.pg.close());const id=f.detail.events.find(e=>e.kind==='card-purchase')!.id,view=await f.repository.read(f.owner);assert.equal(view.revision,0);
