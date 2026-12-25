@@ -14,7 +14,7 @@
 | **Git 저장소** | `docs/adr/*.md` | 아키텍처 의사결정 기록(ADR)과 변경 이력 (시계열 보존) |
 | **Git 저장소** | `apps/<app>/docs/*.md`, `services/<service>/docs/*.md` | 코드와 함께 PR에서 유지되는 기술 아키텍처·디자인 기준 |
 | **Notion** | [Innova Platform 허브](https://app.notion.com/p/42369ba4b33081fca91cf9d63f44208e?pvs=204) · `Products` · `Components` · `Knowledge` | 서비스 카탈로그(제품↔컴포넌트↔DB/RPO), 제품 기획·UX 스펙, **기능당 1행** 현행 기능 스펙, 릴리스/QA·기준선/감사/인수인계 리포트, Git 원천 문서 포인터 행 |
-| **Linear** | Pin(PIN) 팀 / Innova Platform 프로젝트 | 개별 Issue(목표·범위·AC·검증 결과), 정량 채점 승인 댓글, 공통 개선 후보([PIN-53](https://linear.app/pin-dev/issue/PIN-53)) |
+| **Linear** | Pin(PIN) 팀 / Innova Platform 프로젝트 | 개별 Issue(목표·범위·AC·검증 결과), 정량 채점 승인 댓글, 기술 부채·개선 Triage 및 독립 Issue |
 
 앱 문서를 루트로 모으거나 같은 규칙을 여러 문서·원천에 복사하지 않는다. 내용이 없는 디렉터리와 목록만 중복하는 README는 만들지 않는다. Git이 원천인 문서를 Notion `Knowledge` DB에 등록할 때는 **1줄 요약 + GitHub URL**만 둔 포인터 행으로 관리하고 본문을 복제하지 않는다.
 
