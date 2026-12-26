@@ -9,36 +9,29 @@ import {
 } from "@innova/auth-kit";
 import type { AuthUser, DomainEventEnvelope, PubSubPushEnvelope } from "@innova/contracts";
 import { buildApp } from "../src/app.js";
-import type { CurriculumReadRepository } from "../src/db/curriculum-read.js";
-import type { ExamRepository } from "../src/db/exam.js";
+import type { AtlasRepository } from "../src/db/atlas.js";
 
 const jwtSecret = "test-only-jwt-secret-with-at-least-32-characters";
 const internalToken = "test-internal-event-token";
 const userId = "00000000-0000-4000-8000-000000000101";
 
-const emptyCurriculum: CurriculumReadRepository = {
-  async subjects() {
-    return [];
+const emptyAtlas: AtlasRepository = {
+  async getGraph() {
+    return { nodes: [], edges: [] };
   },
-  async subject() {
-    return undefined;
+  async upsertNode() {
+    throw new Error("unused");
   },
-  async chapters() {
-    return [];
+  async createCustomNode() {
+    throw new Error("unused");
   },
-  async chapter() {
-    return undefined;
+  async deleteCustomNode() {
+    throw new Error("unused");
   },
-  async questions() {
-    return [];
+  async createEdge() {
+    throw new Error("unused");
   },
-};
-
-const emptyExams: ExamRepository = {
-  async find() {
-    return undefined;
-  },
-  async create() {
+  async deleteEdge() {
     throw new Error("unused");
   },
 };
@@ -82,8 +75,7 @@ test("learning internal event push invalidates cached user state, enforces token
         return id === userId ? currentUser : undefined;
       },
     },
-    examRepository: emptyExams,
-    curriculumRepository: emptyCurriculum,
+    atlasRepository: emptyAtlas,
     jwtSecret,
   });
 
@@ -94,8 +86,8 @@ test("learning internal event push invalidates cached user state, enforces token
   const token = app.jwt.sign({ sub: userId });
   const pendingRes = await app.inject({
     method: "GET",
-    url: "/api/curriculum/subjects",
-    headers: { cookie: `innova_auth=${token}` },
+    url: "/api/atlas/graph",
+    headers: { cookie: `innova_auth=${token}`, "x-expected-user": userId },
   });
   assert.equal(pendingRes.statusCode, 403);
   assert.equal(lookupCalls, 1);
@@ -139,8 +131,8 @@ test("learning internal event push invalidates cached user state, enforces token
   // Subsequent request immediately sees approved user without waiting for TTL expiry
   const approvedRes = await app.inject({
     method: "GET",
-    url: "/api/curriculum/subjects",
-    headers: { cookie: `innova_auth=${token}` },
+    url: "/api/atlas/graph",
+    headers: { cookie: `innova_auth=${token}`, "x-expected-user": userId },
   });
   assert.equal(approvedRes.statusCode, 200);
   assert.equal(lookupCalls, 2);

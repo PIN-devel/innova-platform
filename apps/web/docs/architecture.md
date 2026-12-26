@@ -23,7 +23,7 @@ PIN-21 기준 Router는 createBrowserRouter/RouterProvider만 사용하고 loade
 | `/approval-pending`, `/signup-rejected` | 상태별 middleware + live guard | 계정 정보, 문의, Router 상태 재확인 |
 | `/admin/users` | admin middleware → Loader → Query 구독, 결정 Action/useFetcher | Skeleton, cache 유지·갱신 경고, 성공 항목 제거 |
 | `/ai` | ai middleware + RequireAiAdmin live guard, SSE 스트리밍 채팅 | 모델 상태 뱃지, reasoning_effort 선택, 펄스 대기 인디케이터, 런타임 메모리(Zero Persistence) |
-| `/exam` | approved middleware → Loader → Query 구독, import/Quiz Action/useFetcher | 은행 또는 교재 Subject/Chapter/view는 URL, 학습·답변은 local |
+| `/atlas` | approved middleware → Loader → Query 구독, 그래프/인스펙터 편집·AI 이론 초안 스트리밍 | 3층 스켈레톤(L1/L2/L3 28개 토픽) + 개인 확장 노드/엣지, AI 초안은 admin 전용 |
 | `/motifin/*` | approved middleware → Loader → Query 구독, 제품별 Action/useFetcher | 월/필터/이벤트는 URL, 원파일·암호는 로컬 메모리 전용 |
 
 PIN-8의 Shell/콘텐츠 layout 및 단일 main, PIN-9의 최초 Skeleton/기존 데이터 갱신/오류·빈 결과 구분, PIN-10의 entity query key/options와 성공 응답 우선 cache patch를 유지했다. 접근 검사와 재검증의 시작 책임은 Router로 옮겼고 기존 useMutation 실행 경로와 은행 localStorage 선택은 제거했다.
@@ -36,9 +36,9 @@ PIN-57/58은 기존 가져오기 뒤 서버 비즈니스 반영과 독립 readba
 | --- | --- |
 | `app/router.tsx` | composition root: 주입된 단일 QueryClient, route tree, middleware·page adapter·lazy 연결 |
 | `app/query-client.ts`, root layout | Provider/캐시 구성, 인증 변경 감지, 공통 Shell, focus/online lifecycle |
-| `pages/auth/route.ts`, `pages/admin-users/route.ts`, `pages/exam/route.ts` | 해당 route의 loader/action, FormData·URL 입력, 접근 검사, command/query 호출, redirect/error |
+| `pages/auth/route.ts`, `pages/admin-users/route.ts`, `pages/atlas/route.ts` | 해당 route의 loader/action, FormData·URL 입력, 접근 검사, command/query 호출, redirect/error |
 | `features/auth/route-session.ts` | middleware 접근 snapshot/context와 순수 returnTo 검사 |
-| auth session/commands, `features/start-lesson/model/import-bank.ts` 등 feature commands | epoch·전환/변경 잠금, 보호 cache 정리, domain parsing/merge, 성공 응답의 cache 반영 |
+| auth session/commands, `features/atlas/commands.ts` 등 feature commands | epoch·전환/변경 잠금, 보호 cache 정리, domain parsing/merge, 성공 응답의 cache 반영 |
 | `entities/*/queries.ts` | key, queryFn, freshness, GC/retry. 별도 변경 실행 경로 없음 |
 | `entities/*/api.ts`, `shared/api/client.ts` | HTTP·SSE·에셋 경로(`resolveApiUrl`, 운영 `VITE_API_BASE_URL`로 Cloud Run `innova-api-gateway` 직접 호출 일원화)·credentials·signal·공통 오류/Contracts |
 | page | 캐시 구독, fetcher, 사용자 입력, local 학습 상태 |
@@ -57,11 +57,11 @@ PIN-57/58은 기존 가져오기 뒤 서버 비즈니스 반영과 독립 readba
 | --- | --- | --- |
 | auth/me | staleTime 0, 기본 GC | root middleware에서 실행별 확인; 401만 null로 해석 |
 | admin pending | staleTime 0, 기본 GC | admin 접근 확인 뒤 Loader |
-| exam bank | staleTime 5분, GC 30분 | approved 접근 확인 뒤 Loader; fresh면 GET 없음 |
+| atlas graph | staleTime 5분, GC 30분 | approved 접근 확인 뒤 Loader; fresh면 GET 없음 |
 | motifin 조회 (`raw`, `business`, `review`, `classification`, `analysis`, `schedule`, `transactions`) | staleTime 1.5초, GC 1분 | approved 접근 확인 뒤 Loader; command readback 직후 중복 GET 생략 |
 | motifin pdf-password status | staleTime 0, GC 1분 | approved 접근 확인 뒤 Loader; 5분 재인증 상태 실시간 확인 |
 
-보호 key는 `isProtectedQueryKey`에 등록된 11개 도메인 prefix(`examBankKeys.all`, `curriculumKeys.all`, `adminUserKeys.all`, `financeRawKeys.all`, `businessKeys.all`, `classificationKeys.all`, `reviewKeys.all`, `analysisKeys.all`, `scheduleKeys.all`, `transactionKeys.all`, `pdfPasswordKeys.all`)이다. `meta.sessionVersion`으로 QueryCache의 이전 세션 오류도 격리한다. UI는 `useSessionScope()`의 현재 epoch와 같은 options로 구독한다.
+보호 key는 `isProtectedQueryKey`에 등록된 10개 도메인 prefix(`atlasKeys.all`, `adminUserKeys.all`, `financeRawKeys.all`, `businessKeys.all`, `classificationKeys.all`, `reviewKeys.all`, `analysisKeys.all`, `scheduleKeys.all`, `transactionKeys.all`, `pdfPasswordKeys.all`)이다. `meta.sessionVersion`으로 QueryCache의 이전 세션 오류도 격리한다. UI는 `useSessionScope()`의 현재 epoch와 같은 options로 구독한다.
 
 UI 구독은 enabled false로 **조회 시작을 Router에 맡긴다**. 최초 조회·진입·재시도·focus/online을 포함해 Router만 재검증을 시작하므로 mount refetch나 Query 자동 focus refetch와 중복되지 않는다. root Shell의 focus/online listener는 보이는 문서에서 router.revalidate를 요청한다. 실패한 auth도 public 폼을 허용한다.
 
@@ -95,18 +95,18 @@ Query signal은 HTTP GET까지 전달한다. Router request.signal은 자동으�
 
 root session middleware가 먼저 me를 확인하고 child access middleware가 검사한 뒤 next를 호출한다. 이후 Loader는 병렬로 실행될 수 있다. 각 보호 Loader/Action도 `requireAccess`를 호출하며 유효한 context/epoch 없이 HTTP를 시작하지 않는다. 부모 Loader의 실행 순서를 가정하지 않는다.
 
-| 상태 | Exam / MOTIFIN (`/motifin/*`) | 관리자 (`/admin/users`) | AI Lab (`/ai`) | 상태 페이지/공개 인증 |
+| 상태 | IT Atlas (`/atlas`) / MOTIFIN (`/motifin/*`) | 관리자 (`/admin/users`) | AI Lab (`/ai`) | 상태 페이지/공개 인증 |
 | --- | --- | --- | --- | --- |
 | anonymous | login + returnTo | login + returnTo | login + returnTo | 상태 페이지는 login; 인증 폼 허용 |
 | pending member | pending | pending | 403 차단 | pending |
 | pending admin | pending | 허용 | 403 차단 | pending |
-| approved member | 허용 | exam | 403 차단 | exam |
-| approved admin | 허용 | 허용 | 허용 | exam 또는 안전한 returnTo |
+| approved member | 허용 | atlas | 403 차단 | atlas |
+| approved admin | 허용 | 허용 | 허용 | atlas 또는 안전한 returnTo |
 | rejected | rejected | rejected | rejected | rejected |
 
 홈/404는 항상 public이다. me 네트워크 오류는 public 콘텐츠와 폼을 허용하며 보호 route는 error boundary로 차단한다. auth POST는 me 장애로 막지 않는다. logout은 public-only guard 하위에 두지 않는다.
 
-복귀 주소는 `/login?returnTo=...`로 전달한다. `safeReturnTo`는 URL parser로 같은 origin과 허용된 `/`, `/exam`, `/admin/users`, `/ai`, `/motifin/{import,review,spending,analysis,schedule,security,transactions}`만 받아들인다. 외부 URL, 역슬래시, 이중 slash, 인증/상태 순환, 인코딩 우회는 `/exam`으로 fallback한다. POST 응답의 승인 상태가 복귀 주소보다 우선한다.
+복귀 주소는 `/login?returnTo=...`로 전달한다. `safeReturnTo`는 URL parser로 같은 origin과 허용된 `/`, `/atlas`, `/admin/users`, `/ai`, `/motifin/{import,review,spending,analysis,schedule,security,transactions}`만 받아들인다. 레거시 `/exam` 경로는 완전히 제거되어 `404`를 반환한다. 외부 URL, 역슬래시, 이중 slash, 인증/상태 순환, 인코딩 우회는 `/atlas`로 fallback한다. POST 응답의 승인 상태가 복귀 주소보다 우선한다.
 
 보호 Query prefix(`PROTECTED_QUERY_KEY_PREFIXES`, `features/auth/clear-protected-queries.ts`)와 복귀 허용 경로(`SAFE_RETURN_TO_PATHS`, `features/auth/route-session.ts`)는 단일 목록으로 관리하며 `test/unit/protected-boundary-registry.test.mjs`가 비-auth `entities/*/queries.ts`의 모든 `*Keys.all` 및 `createAppRoutes` 보호 라우트와의 정합성을 검증한다. 세션 수명에 결합된 비동기 command(금융 command 7개)는 `entities/auth/session-version.ts`의 `runWithSessionScope`를 공유해 `AbortController` 연결, `subscribeSession` 구독, epoch·전환 확인(`check`), `finally` 정리를 일관되게 처리한다.
 
@@ -178,17 +178,14 @@ PIN-20 브라우저 QA는 합성 MSW 계정/문항으로 수행했다. PIN-29는
 - [Oxlint JS plugins](https://oxc.rs/docs/guide/usage/linter/js-plugins)
 - [Oxlint import/no-cycle](https://oxc.rs/docs/guide/usage/linter/rules/import/no-cycle)
 
-## Curriculum Vertical Slice
+## IT Atlas (`/atlas`)
 
-`/exam?subject=<id>`는 Curriculum Chapter 목록, `chapter=<id>`는 읽기 화면, `view=quiz`는 교재 Quiz다. 기존 bank/view URL과 AWS SAP 학습 경로는 유지한다. Subject 선택은 Curriculum Subject 조회와 별도의 AWS SAP 링크를 사용하며 ExamBank adapter를 두지 않는다.
+기존 Exam Drill 및 Curriculum(`/exam`, `examBankKeys`, `curriculumKeys`, `ExamContentLayout`)은 PIN-111에서 완전히 제거되었고 `/exam` 접근은 `404`를 반환한다.
 
-- `entities/curriculum`은 공유 response schema로 HTTP 응답을 검증하고 subjects/chapters/chapter/quiz Query를 소유한다. key에 session epoch를 포함하며 5분 freshness와 30분 GC를 사용한다. 보호 cache 정리 대상에 Curriculum을 포함한다.
-- `pages/exam/route.ts`는 승인된 접근을 확인한 뒤 조회를 시작한다. page는 enabled false로 구독한다. Quiz 제출은 fetcher Form → route Action → `features/study-curriculum/submit-answer.ts` → API를 통과하며 이전 세션의 완료 결과를 차단한다. 답안·채점 결과는 메모리에만 존재하며 학습 기록을 DB나 localStorage에 저장하지 않는다.
-- Chapter의 `readingOrder`는 모든 SourceBlock ID를 정확히 한 번 담는 명시적 순서다. Section/block position은 기존 sibling scope를 유지한다. parent/child 콘텐츠가 교차할 수 있으므로 API는 읽기 순서가 없는 Chapter를 409로 차단하며 page/PDF 위치 기반 heuristic을 사용하지 않는다. Section TOC의 sibling 정렬은 탐색만 담당하며 본문을 재정렬하지 않는다.
-- `/api/curriculum`은 매 요청 DB-current approved guard와 no-store/Vary Cookie를 적용한다. Chapter 읽기는 JSONB 콘텐츠를 그대로 제공하고 Quiz 조회는 답안을 제외한다. grade 응답에서 답안과 교재 해설/evidence를 제공한다. `exact`는 문자열 그대로 비교하며 trim, synonym, Unicode normalization, fuzzy/LLM 평가를 사용하지 않는다. self-assessment와 unresolved는 자동 정답 판정을 하지 않는다.
-- 그림은 인증된 block/content-index API로만 읽는다. 선택적인 `CURRICULUM_ASSET_ROOT` 아래 assetKey 상대 경로의 PNG/JPEG/WebP/GIF를 허용하며 traversal·root 밖 symlink·SVG/HTML을 거부한다. 런타임 자산이 없으면 명시적인 unavailable 안내를 표시하고 콘텐츠를 생성하여 대체하지 않는다.
-- private assets는 Git 및 프런트엔드 public bundle에 포함하지 않는다. 현재 로컬 private runtime 및 GCS 비공개 버킷에서 사용 가능하며, 운영 환경에서 제공되는 방식은 Cloud Storage/볼륨 마운트 연동을 따른다. 이번 Slice는 Production PostgreSQL 적재와 로컬 후보 코드의 API/Router/UI 검증이며 main 병합·운영 애플리케이션 배포를 포함하지 않는다.
-- MSW의 Curriculum은 합성 샘플만 제공하며 동일한 승인 제한과 exact 채점을 재현한다. 계약/import/API/Router·cache·render 회귀도 합성 데이터로 수행한다.
+- `app/content-layouts.tsx`의 `AtlasContentLayout`이 단일 `main` 레이아웃 경계를 제공한다.
+- `entities/atlas`는 `@innova/contracts`의 IT Atlas 응답 스키마로 HTTP 응답을 검증하고 `atlasKeys.all` (`ownerId`, `sessionVersion` 스코프) Query를 소유한다. 보호 cache 제거(`PROTECTED_QUERY_KEY_PREFIXES`) 및 `SAFE_RETURN_TO_PATHS`에 등록한다.
+- `features/atlas`는 그래프 캔버스(`d3-force` 기반 `atlas-graph-canvas.tsx`), 인스펙터 편집(`atlas-node-inspector.tsx`), 변경 command(`commands.ts`, `X-Expected-User` 및 `X-Atlas-Request: 1` 포함), 그리고 `admin` 전용 AI 이론 초안 스트리밍(`use-atlas-ai-draft.ts`, `POST /api/ai/atlas/fill-node/stream`)을 소유한다.
+- AI 초안은 사용자가 직접 검토·확정한 뒤 `PUT /api/atlas/nodes/:nodeId`로 저장한다. MSW(`src/mocks/atlas-handlers.ts`)는 동일한 계약과 owner 격리를 합성 데이터로 재현한다.
 
 ### 저장된 카드 소비 분류
 

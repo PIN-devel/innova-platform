@@ -42,9 +42,11 @@ test("MSW signup validates, prevents duplicates, auto-authenticates, and resets"
   assert.equal(user.approvalStatus, "pending");
   assert.equal(user.role, "member");
 
-  const blockedExam = await fetch(`${baseUrl}/api/exam/banks/default`);
-  assert.equal(blockedExam.status, 403);
-  assert.equal(await errorCode(blockedExam), "APPROVAL_PENDING");
+  const blockedAtlas = await fetch(`${baseUrl}/api/atlas/graph`, {
+    headers: { "x-expected-user": user.id },
+  });
+  assert.equal(blockedAtlas.status, 403);
+  assert.equal(await errorCode(blockedAtlas), "APPROVAL_PENDING");
 
   const duplicate = await authRequest("/signup", "POST", {
     email: "new@example.com",
@@ -72,7 +74,7 @@ test("MSW signup validates, prevents duplicates, auto-authenticates, and resets"
   assert.equal(await errorCode(signedOut), "UNAUTHORIZED");
 });
 
-test("MSW pending login preserves the pending status and blocks exam reads and writes", async () => {
+test("MSW pending login preserves the pending status and blocks atlas reads and writes", async () => {
   await authRequest("/signup", "POST", { email: "pending@example.com", password: "password123" });
   await authRequest("/logout", "POST", {});
 
@@ -81,13 +83,20 @@ test("MSW pending login preserves the pending status and blocks exam reads and w
     password: "password123",
   });
   assert.equal(login.status, 200);
-  assert.equal(authResponseSchema.parse(await login.json()).user.approvalStatus, "pending");
+  const pendingUser = authResponseSchema.parse(await login.json()).user;
+  assert.equal(pendingUser.approvalStatus, "pending");
 
   for (const response of [
-    await fetch(`${baseUrl}/api/exam/banks/default`),
-    await fetch(`${baseUrl}/api/exam/banks`, {
+    await fetch(`${baseUrl}/api/atlas/graph`, {
+      headers: { "x-expected-user": pendingUser.id },
+    }),
+    await fetch(`${baseUrl}/api/atlas/nodes`, {
       method: "POST",
-      headers: { "content-type": "application/json" },
+      headers: {
+        "content-type": "application/json",
+        "x-expected-user": pendingUser.id,
+        "x-atlas-request": "1",
+      },
       body: "{}",
     }),
   ]) {
@@ -152,38 +161,28 @@ test("MSW admin list and approval mirror backend authorization and state changes
     authResponseSchema.parse(await (await authRequest("/me")).json()).user.approvalStatus,
     "approved",
   );
-  assert.equal((await fetch(`${baseUrl}/api/exam/banks/default`)).status, 200);
-  const examWrite = await fetch(`${baseUrl}/api/exam/banks`, {
+  assert.equal(
+    (
+      await fetch(`${baseUrl}/api/atlas/graph`, {
+        headers: { "x-expected-user": member.id },
+      })
+    ).status,
+    200,
+  );
+  const atlasWrite = await fetch(`${baseUrl}/api/atlas/nodes`, {
     method: "POST",
-    headers: { "content-type": "application/json" },
+    headers: {
+      "content-type": "application/json",
+      "x-expected-user": member.id,
+      "x-atlas-request": "1",
+    },
     body: JSON.stringify({
-      schema: "sap-drill-bank.v1",
-      subject: "Synthetic test",
-      source: "test",
-      generatedAt: "2026-01-01",
-      concepts: [
-        {
-          id: "concept-1",
-          chapter: 1,
-          deck: "test",
-          term: "Placeholder",
-          definition: "Synthetic definition",
-          rationale: "Synthetic explanation",
-        },
-      ],
-      scenarios: [
-        {
-          id: "scenario-1",
-          chapter: 1,
-          stem: "Synthetic prompt",
-          choices: ["A", "B", "C"],
-          answerIndex: 0,
-          rationale: "Synthetic explanation",
-        },
-      ],
+      parentTopicId: "l2-code-module-design",
+      title: "DDD Aggregate",
+      decisionBoundary: "일관성 경계를 어디로 둘 것인가?",
     }),
   });
-  assert.equal(examWrite.status, 201);
+  assert.equal(atlasWrite.status, 201);
 });
 
 test("MSW admin rejection preserves rejected accounts and blocks service access", async () => {
@@ -221,12 +220,14 @@ test("MSW admin rejection preserves rejected accounts and blocks service access"
 
   await authRequest("/logout", "POST", {});
   await authRequest("/login", "POST", { email: "rejected@example.com", password: "password123" });
+  const rejectedMe = authResponseSchema.parse(await (await authRequest("/me")).json()).user;
+  assert.equal(rejectedMe.approvalStatus, "rejected");
   assert.equal(
-    authResponseSchema.parse(await (await authRequest("/me")).json()).user.approvalStatus,
-    "rejected",
-  );
-  assert.equal(
-    await errorCode(await fetch(`${baseUrl}/api/exam/banks/default`)),
+    await errorCode(
+      await fetch(`${baseUrl}/api/atlas/graph`, {
+        headers: { "x-expected-user": rejectedMe.id },
+      }),
+    ),
     "SIGNUP_REJECTED",
   );
 });
@@ -295,44 +296,56 @@ test("MSW logout is idempotent and clears the current mock user", async () => {
   assert.equal((await authRequest("/logout", "POST", {})).status, 204);
 });
 
-test("MSW exam bank requires a signed-in user", async () => {
-  const bankUrl = `${baseUrl}/api/exam/banks/default`;
-  const signedOut = await fetch(bankUrl);
+test("MSW atlas graph requires a signed-in user", async () => {
+  const graphUrl = `${baseUrl}/api/atlas/graph`;
+  const signedOut = await fetch(graphUrl);
   assert.equal(signedOut.status, 401);
   assert.equal(await errorCode(signedOut), "UNAUTHORIZED");
 
-  await authRequest("/login", "POST", { email: "test@example.com", password: "password123" });
-  const signedIn = await fetch(bankUrl);
+  const loginRes = await authRequest("/login", "POST", {
+    email: "test@example.com",
+    password: "password123",
+  });
+  const user = authResponseSchema.parse(await loginRes.json()).user;
+  const signedIn = await fetch(graphUrl, {
+    headers: { "x-expected-user": user.id },
+  });
   assert.equal(signedIn.status, 200);
-  const bank = await signedIn.json();
-  assert.equal(bank.id, "aws-sap");
+  const graph = await signedIn.json();
+  assert.equal(graph.nodes.length, 28);
 
   await authRequest("/logout", "POST", {});
-  const signedOutAgain = await fetch(bankUrl);
+  const signedOutAgain = await fetch(graphUrl);
   assert.equal(signedOutAgain.status, 401);
 });
 
-test("MSW exam bank not-found and validation errors use the shared envelope", async () => {
-  await authRequest("/login", "POST", { email: "test@example.com", password: "password123" });
-  const missing = await fetch(`${baseUrl}/api/exam/banks/missing`);
-  assert.equal(missing.status, 404);
-  assert.deepEqual(apiErrorResponseSchema.parse(await missing.json()).error, {
-    code: "NOT_FOUND",
-    message: "Exam bank not found",
+test("MSW retired exam routes and unknown routes return 404 NOT_FOUND", async () => {
+  const loginRes = await authRequest("/login", "POST", {
+    email: "test@example.com",
+    password: "password123",
   });
+  const user = authResponseSchema.parse(await loginRes.json()).user;
+  for (const path of ["/api/exam/banks/default", "/api/exam/banks/missing", "/api/unknown"]) {
+    const response = await fetch(`${baseUrl}${path}`);
+    assert.equal(response.status, 404);
+    assert.deepEqual(apiErrorResponseSchema.parse(await response.json()).error, {
+      code: "NOT_FOUND",
+      message: "API route not found",
+    });
+  }
 
-  const invalid = await fetch(`${baseUrl}/api/exam/banks`, {
+  const invalid = await fetch(`${baseUrl}/api/atlas/nodes`, {
     method: "POST",
-    headers: { "content-type": "application/json" },
-    body: JSON.stringify({ schema: "unknown" }),
+    headers: {
+      "content-type": "application/json",
+      "x-expected-user": user.id,
+      "x-atlas-request": "1",
+    },
+    body: JSON.stringify({ title: "" }),
   });
   assert.equal(invalid.status, 400);
   const body = apiErrorResponseSchema.parse(await invalid.json());
   assert.equal(body.error.code, "INVALID_INPUT");
   assert.ok(body.error.details?.length);
   assert.equal("issues" in body, false);
-
-  const unknownRoute = await fetch(`${baseUrl}/api/unknown`);
-  assert.equal(unknownRoute.status, 404);
-  assert.equal(await errorCode(unknownRoute), "NOT_FOUND");
 });

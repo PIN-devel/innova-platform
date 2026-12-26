@@ -13,7 +13,7 @@ const navItemClass = ({ isActive }: { isActive: boolean }) =>
 
 function productName(pathname: string) {
   if (pathname === "/motifin" || pathname.startsWith("/motifin/")) return "MOTIFIN";
-  if (pathname === "/exam" || pathname.startsWith("/exam/")) return "Exam Drill";
+  if (pathname === "/atlas" || pathname.startsWith("/atlas/")) return "IT Atlas";
   if (pathname === "/ai") return "AI Lab";
   if (pathname.startsWith("/admin")) return "관리자";
   if (pathname === "/login") return "로그인";
@@ -100,8 +100,8 @@ export default function RootLayout({ children }: { children?: ReactNode }) {
           <NavLink to="/" end className={navItemClass}>
             홈
           </NavLink>
-          <NavLink to="/exam" className={navItemClass}>
-            Exam Drill
+          <NavLink to="/atlas" className={navItemClass}>
+            IT Atlas
           </NavLink>
           <NavLink
             to="/motifin/review"

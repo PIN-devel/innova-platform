@@ -20,14 +20,16 @@ export default function Home() {
       />
       <div className="grid gap-4 lg:grid-cols-2">
         <Link
-          to="/exam"
+          to="/atlas"
           className="touch-target block rounded-xl outline-none focus-visible:ring-3 focus-visible:ring-ring/50"
         >
           <Card className={cardClass}>
             <CardContent>
-              <span className="type-meta uppercase text-primary">AWS SAP</span>
-              <h2 className="type-section-title mt-2">Exam Drill</h2>
-              <p className="mt-2 text-muted-foreground">개념 학습 · 레슨 · 모의고사 · 오답 복습</p>
+              <span className="type-meta uppercase text-primary">Knowledge &amp; Defense</span>
+              <h2 className="type-section-title mt-2">IT Atlas</h2>
+              <p className="mt-2 text-muted-foreground">
+                3층 IT Engineering 지식 지도 · 공백 탐색 · AI 이론 초안 정리
+              </p>
             </CardContent>
           </Card>
         </Link>

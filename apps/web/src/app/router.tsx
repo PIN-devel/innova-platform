@@ -3,7 +3,7 @@ import { createBrowserRouter, type RouteObject } from "react-router";
 import type { QueryClient } from "@tanstack/react-query";
 import RootLayout from "./root-layout";
 import { MotifinContentLayout } from "./motifin-content-layout";
-import { ExamContentLayout, StandardContentLayout } from "./content-layouts";
+import { AtlasContentLayout, StandardContentLayout } from "./content-layouts";
 import Home from "../pages/home";
 import {
   PublicOnly,
@@ -18,7 +18,7 @@ import SignupRejectedPage from "@/pages/signup-rejected";
 import { NotFoundPage } from "@/pages/not-found/not-found-page";
 import {
   MotifinContentErrorBoundary,
-  ExamContentErrorBoundary,
+  AtlasContentErrorBoundary,
   RootRouteErrorBoundary,
   StandardContentErrorBoundary,
 } from "./route-error-boundary";
@@ -26,18 +26,13 @@ import { accessMiddleware, sessionMiddleware } from "@/features/auth/route-sessi
 import { adminAction, adminLoader } from "@/pages/admin-users/route";
 import { aiLoader } from "@/pages/ai/route";
 import { authAction } from "@/pages/auth/route";
-import { examAction, examLoader } from "@/pages/exam/route";
+import { atlasLoader } from "@/pages/atlas/route";
 import { InitialRouteLoading } from "./route-loading";
 import { rawLoader, rawAction } from "@/pages/finance-raw/route";
-
 import { spendingLoader, spendingAction } from "@/pages/finance-spending/route";
-
 import { reviewLoader } from "@/pages/finance-review/route";
-
 import { analysisLoader } from "@/pages/finance-analysis/route";
-
 import { scheduleLoader, scheduleAction } from "@/pages/finance-schedule/route";
-
 import { securityLoader, securityAction } from "@/pages/finance-security/route";
 
 export const createAppRoutes = (client: QueryClient): RouteObject[] => [
@@ -126,7 +121,7 @@ export const createAppRoutes = (client: QueryClient): RouteObject[] => [
         children: [
           {
             Component: RequireAuth,
-            middleware: [accessMiddleware(client, "exam")],
+            middleware: [accessMiddleware(client, "approved")],
             children: [
               {
                 id: "finance-transactions",
@@ -200,21 +195,21 @@ export const createAppRoutes = (client: QueryClient): RouteObject[] => [
         ],
       },
       {
-        id: "exam-layout",
-        Component: ExamContentLayout,
-        ErrorBoundary: ExamContentErrorBoundary,
+        id: "atlas-layout",
+        Component: AtlasContentLayout,
+        ErrorBoundary: AtlasContentErrorBoundary,
         children: [
           {
             Component: RequireAuth,
-            middleware: [accessMiddleware(client, "exam")],
+            middleware: [accessMiddleware(client, "approved")],
             children: [
               {
-                id: "exam",
-                path: "exam",
-                loader: examLoader(client),
-                action: examAction(client),
-
-                lazy: async () => ({ Component: (await import("@/pages/exam/exam-page")).default }),
+                id: "atlas",
+                path: "atlas",
+                loader: atlasLoader(client),
+                lazy: async () => ({
+                  Component: (await import("@/pages/atlas/atlas-page")).default,
+                }),
               },
             ],
           },
@@ -223,5 +218,6 @@ export const createAppRoutes = (client: QueryClient): RouteObject[] => [
     ],
   },
 ];
+
 export const createAppRouter = (client: QueryClient) =>
   createBrowserRouter(createAppRoutes(client));

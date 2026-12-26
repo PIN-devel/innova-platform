@@ -10,7 +10,7 @@ import { ApiError } from "@/shared/api/client";
 export const spendingLoader =
   (client: QueryClient) =>
   async ({ request, context }: LoaderFunctionArgs) => {
-    const { user, epoch } = requireAccess(context, client, request, "exam");
+    const { user, epoch } = requireAccess(context, client, request, "approved");
     await loadRouteQuery(client, classificationQuery(client, user!.id, epoch), request, () =>
       assertSessionVersion(client, epoch),
     );
@@ -19,7 +19,7 @@ export const spendingLoader =
 export const spendingAction =
   (client: QueryClient) =>
   async ({ request, context }: ActionFunctionArgs) => {
-    const { user, epoch } = requireAccess(context, client, request, "exam");
+    const { user, epoch } = requireAccess(context, client, request, "approved");
     try {
       const form = await request.formData(),
         command = classificationCommandSchema.parse(JSON.parse(String(form.get("command"))));
