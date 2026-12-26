@@ -16,7 +16,7 @@ export type TransactionActionResult = Awaited<ReturnType<typeof runTransactionCo
 export const transactionsLoader =
   (client: QueryClient) =>
   async ({ request, context }: LoaderFunctionArgs) => {
-    const { user, epoch } = requireAccess(context, client, request, "exam");
+    const { user, epoch } = requireAccess(context, client, request, "approved");
     await loadRouteQuery(client, transactionQuery(client, user!.id, epoch), request, () =>
       assertSessionVersion(client, epoch),
     );
@@ -25,7 +25,7 @@ export const transactionsLoader =
 export const transactionsAction =
   (client: QueryClient) =>
   async ({ request, context }: ActionFunctionArgs) => {
-    const { user, epoch } = requireAccess(context, client, request, "exam");
+    const { user, epoch } = requireAccess(context, client, request, "approved");
     try {
       const form = await request.formData(),
         intent = String(form.get("intent")),

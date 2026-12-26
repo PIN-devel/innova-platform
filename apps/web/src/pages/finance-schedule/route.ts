@@ -11,7 +11,7 @@ import { ApiError } from "@/shared/api/client";
 export const scheduleLoader =
   (client: QueryClient) =>
   async ({ request, context }: LoaderFunctionArgs) => {
-    const { user, epoch } = requireAccess(context, client, request, "exam");
+    const { user, epoch } = requireAccess(context, client, request, "approved");
     await loadRouteQuery(
       client,
       scheduleQuery(client, user!.id, epoch, selectedReviewMonth(request.url)),
@@ -23,7 +23,7 @@ export const scheduleLoader =
 export const scheduleAction =
   (client: QueryClient) =>
   async ({ request, context }: ActionFunctionArgs) => {
-    const { user, epoch } = requireAccess(context, client, request, "exam");
+    const { user, epoch } = requireAccess(context, client, request, "approved");
     try {
       const form = await request.formData(),
         command = scheduleCommandSchema.parse(JSON.parse(String(form.get("command"))));

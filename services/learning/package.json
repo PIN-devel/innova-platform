@@ -2,7 +2,7 @@
   "name": "@innova/learning",
   "version": "0.1.0",
   "private": true,
-  "description": "Innova learning (Exam and Curriculum) service",
+  "description": "Innova learning (IT Atlas) service",
   "files": [
     "dist",
     "drizzle"
@@ -16,9 +16,7 @@
     "lint": "oxlint -c ../../.oxlintrc.json src test drizzle.config.ts",
     "test": "node --import tsx --test --test-concurrency=2 test/*.test.ts",
     "db:generate": "drizzle-kit generate",
-    "db:migrate": "drizzle-kit migrate",
-    "db:seed:exam": "tsx src/db/seed-exam.ts",
-    "db:verify:exam": "tsx src/db/verify-exam.ts"
+    "db:migrate": "drizzle-kit migrate"
   },
   "dependencies": {
     "@fastify/cookie": "^11.1.2",

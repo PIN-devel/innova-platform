@@ -3,7 +3,7 @@ import { test } from "node:test";
 import {
   getAdminRedirect,
   getApprovalPendingRedirect,
-  getExamRedirect,
+  getApprovedRedirect,
   getPostAuthPath,
 } from "../../src/features/auth/route-access.ts";
 
@@ -31,19 +31,19 @@ test("post-auth navigation and protected route decisions distinguish approval fr
   assert.equal(getPostAuthPath(memberPending, "/admin/users"), "/approval-pending");
   assert.equal(getPostAuthPath(adminPending, "/admin/users"), "/admin/users");
   assert.equal(getPostAuthPath(adminPending), "/approval-pending");
-  assert.equal(getPostAuthPath(memberApproved), "/exam");
-  assert.equal(getPostAuthPath(memberApproved, "/exam?tab=review"), "/exam?tab=review");
+  assert.equal(getPostAuthPath(memberApproved), "/atlas");
+  assert.equal(getPostAuthPath(memberApproved, "/atlas"), "/atlas");
   assert.equal(getPostAuthPath(memberRejected), "/signup-rejected");
 
-  assert.equal(getExamRedirect(memberPending), "/approval-pending");
-  assert.equal(getExamRedirect(memberApproved), null);
-  assert.equal(getExamRedirect(memberRejected), "/signup-rejected");
+  assert.equal(getApprovedRedirect(memberPending), "/approval-pending");
+  assert.equal(getApprovedRedirect(memberApproved), null);
+  assert.equal(getApprovedRedirect(memberRejected), "/signup-rejected");
   assert.equal(getApprovalPendingRedirect(memberPending), null);
-  assert.equal(getApprovalPendingRedirect(memberApproved), "/exam");
+  assert.equal(getApprovalPendingRedirect(memberApproved), "/atlas");
   assert.equal(getApprovalPendingRedirect(memberRejected), "/signup-rejected");
 
   assert.equal(getAdminRedirect(memberPending), "/approval-pending");
-  assert.equal(getAdminRedirect(memberApproved), "/exam");
+  assert.equal(getAdminRedirect(memberApproved), "/atlas");
   assert.equal(getAdminRedirect(adminPending), null);
   assert.equal(getAdminRedirect(memberRejected), "/signup-rejected");
 });

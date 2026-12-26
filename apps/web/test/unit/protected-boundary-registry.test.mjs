@@ -153,6 +153,6 @@ test("safeReturnTo allowlist stays in sync with protected routes in createAppRou
       false,
       `${nonReturnPath} must not be included in SAFE_RETURN_TO_PATHS`,
     );
-    assert.equal(safeReturnTo(nonReturnPath), "/exam");
+    assert.equal(safeReturnTo(nonReturnPath), "/atlas");
   }
 });

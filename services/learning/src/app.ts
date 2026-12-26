@@ -23,21 +23,8 @@ import {
 } from "@innova/auth-kit";
 import { createDatabase } from "./db/client.js";
 import { createUserLookup, type UserLookup } from "./db/users.js";
-import {
-  createCachedExamRepository,
-  createExamRepository,
-  type ExamRepository,
-} from "./db/exam.js";
-import {
-  createCurriculumReadRepository,
-  type CurriculumReadRepository,
-} from "./db/curriculum-read.js";
-import {
-  createRuntimeCurriculumAssetReader,
-  type CurriculumAssetReader,
-} from "./curriculum-assets.js";
-import { examRoutes } from "./routes/exam.js";
-import { curriculumRoutes } from "./routes/curriculum.js";
+import { createAtlasRepository, type AtlasRepository } from "./db/atlas.js";
+import { atlasRoutes } from "./routes/atlas.js";
 import { internalEventRoutes } from "./routes/internal-events.js";
 
 const fastifyBadRequestCodes = new Set([
@@ -48,8 +35,19 @@ const fastifyBadRequestCodes = new Set([
   "FST_ERR_CTP_BODY_TOO_LARGE",
 ]);
 
+function resolveAllowedOrigins(): string[] {
+  return (
+    process.env.LEARNING_ALLOWED_ORIGINS ??
+    process.env.ALLOWED_ORIGINS ??
+    "http://localhost:5173,http://127.0.0.1:5173,http://localhost:5174,http://127.0.0.1:5174"
+  )
+    .split(",")
+    .map((origin) => origin.trim())
+    .filter(Boolean);
+}
+
 /**
- * Learning (Exam & Curriculum) service: `/api/exam/**`, `/api/curriculum/**` only.
+ * Learning (IT Atlas) service: `/api/atlas/**` only.
  * Every other `/api/*` path returns the shared NOT_FOUND error. User state comes
  * from the auth service's `UserLookup` on every request; this service never writes user data.
  */
@@ -61,9 +59,8 @@ export function buildApp({
   deadLetterSink,
   readinessCheck,
   readinessTimeoutMs = READINESS_TIMEOUT_MS,
-  examRepository,
-  curriculumRepository,
-  curriculumAssets = createRuntimeCurriculumAssetReader(),
+  atlasRepository,
+  atlasAllowedOrigins = resolveAllowedOrigins(),
   jwtSecret = process.env.JWT_SECRET,
 }: {
   logger?: false | FastifyBaseLogger;
@@ -73,9 +70,8 @@ export function buildApp({
   deadLetterSink?: DeadLetterSink;
   readinessCheck?: (signal: AbortSignal) => Promise<unknown>;
   readinessTimeoutMs?: number;
-  examRepository?: ExamRepository;
-  curriculumRepository?: CurriculumReadRepository;
-  curriculumAssets?: CurriculumAssetReader;
+  atlasRepository?: AtlasRepository;
+  atlasAllowedOrigins?: string[];
   jwtSecret?: string;
 } = {}) {
   if (!jwtSecret || jwtSecret.length < 32)
@@ -95,7 +91,7 @@ export function buildApp({
 
   // Tests inject every dependency and need no database or auth-service connection.
   const activeCacheStore = cacheStore ?? createRuntimeCacheStore();
-  const db = userLookup && examRepository && curriculumRepository ? undefined : createDatabase();
+  const db = userLookup && atlasRepository ? undefined : createDatabase();
   const rawUsers =
     userLookup ??
     createUserLookup({
@@ -109,12 +105,7 @@ export function buildApp({
           cacheStore: activeCacheStore,
           logger: logger || undefined,
         });
-  const rawExams = examRepository ?? createExamRepository(db!);
-  const exams =
-    examRepository && !cacheStore
-      ? rawExams
-      : createCachedExamRepository(rawExams, activeCacheStore);
-  const curriculum = curriculumRepository ?? createCurriculumReadRepository(db!);
+  const atlas = atlasRepository ?? createAtlasRepository(db!);
 
   const checkReadiness =
     readinessCheck ??
@@ -195,12 +186,11 @@ export function buildApp({
   app.get("/api/ready", handleReady);
 
   const requireAuth = createApprovedAuthGuard(users);
-  app.register(examRoutes, { prefix: "/api/exam", repository: exams, requireAuth });
-  app.register(curriculumRoutes, {
-    prefix: "/api/curriculum",
-    repository: curriculum,
-    assets: curriculumAssets,
+  app.register(atlasRoutes, {
+    prefix: "/api/atlas",
+    repository: atlas,
     requireAuth,
+    allowedOrigins: atlasAllowedOrigins,
   });
   app.register(internalEventRoutes, {
     prefix: "/internal/events",

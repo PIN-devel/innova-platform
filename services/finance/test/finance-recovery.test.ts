@@ -200,10 +200,11 @@ test("selective finance owner restore preserves newer auth, learning and unaffec
      ($4, 'newsignup@example.invalid', 'hash', 'pending', 'member')`,
     [victimOwner, revokedOwner, unaffectedOwner, newSignupId],
   );
-  // - Learning: newer exam_banks row added after T.
+  // - Learning: newer atlas_nodes row added after T.
   await liveLearning.query(
-    `insert into exam_banks (id, schema, subject, source, generated_at) values ($1, 'v1', 'cloud', 'synthetic', '2026-11-15T00:00:00Z')`,
-    ["newer-bank-after-t"],
+    `insert into atlas_nodes (owner_id, id, tier, parent_topic_id, layer, pillar, title, decision_boundary, created_by, updated_by)
+     values ($1, $2, 'tier2_custom', 'l2-code-module-design', 'L2', '2. 소프트웨어 설계 & 아키텍처', 'Synthetic Node', 'Synthetic boundary', $1, $1)`,
+    [unaffectedOwner, "newer-atlas-node-after-t"],
   );
   // - Finance: victimOwner's data was accidentally lost after T, while unaffectedOwner added a new manual transaction after T.
   const unaffectedManual = manualSaveSchema.parse({
@@ -257,8 +258,8 @@ test("selective finance owner restore preserves newer auth, learning and unaffec
   assert.equal(authAfter.rows.length, 4);
   assert.equal(authAfter.rows.find((r) => r.id === revokedOwner)?.approval_status, "rejected");
   assert.equal(authAfter.rows.find((r) => r.id === newSignupId)?.approval_status, "pending");
-  const learningAfter = await liveLearning.query<{ id: string }>(`select id from exam_banks`);
-  assert.deepEqual(learningAfter.rows, [{ id: "newer-bank-after-t" }]);
+  const learningAfter = await liveLearning.query<{ id: string }>(`select id from atlas_nodes`);
+  assert.deepEqual(learningAfter.rows, [{ id: "newer-atlas-node-after-t" }]);
 });
 
 test("isolated restore reapplies PIN-69 permanent deletions, strips revision snapshots, and blocks restore when tombstone source is unavailable", async (t) => {

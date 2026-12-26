@@ -9,11 +9,11 @@ export function StandardContentLayout({ children }: { children?: ReactNode }) {
   );
 }
 
-export function ExamContentLayout({ children }: { children?: ReactNode }) {
+export function AtlasContentLayout({ children }: { children?: ReactNode }) {
   return (
     <main
       id="main-content"
-      className="mx-auto w-full max-w-[1120px] px-4 pb-28 pt-6 sm:px-6 lg:pb-10 lg:pt-8"
+      className="mx-auto w-full max-w-[1280px] px-4 pb-16 pt-6 sm:px-6 lg:pb-10 lg:pt-8"
     >
       {children ?? <Outlet />}
     </main>

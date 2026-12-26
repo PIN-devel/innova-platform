@@ -3,8 +3,7 @@ import type { QueryClient } from "@tanstack/react-query";
 import type { AuthUser } from "@innova/contracts";
 import { adminUserKeys } from "@/entities/admin-users/queries";
 import { authKeys } from "@/entities/auth/queries";
-import { examBankKeys } from "@/entities/exam-bank/queries";
-import { curriculumKeys } from "@/entities/curriculum/queries";
+import { atlasKeys } from "@/entities/atlas/queries";
 import {
   advanceSessionVersion,
   isSessionTransitioning,
@@ -13,22 +12,16 @@ import {
 import { ApiError } from "@/shared/api/client";
 import { businessKeys } from "@/entities/finance-business/queries";
 import { financeRawKeys } from "@/entities/finance-raw/queries";
-
 import { classificationKeys } from "@/entities/finance-classification/queries";
-
 import { reviewKeys } from "@/entities/finance-review/queries";
-
 import { analysisKeys } from "@/entities/finance-analysis/queries";
-
 import { scheduleKeys } from "@/entities/finance-schedule/queries";
-
 import { pdfPasswordKeys } from "@/entities/finance-pdf-password/queries";
 
 export const PROTECTED_QUERY_KEY_PREFIXES = [
   transactionKeys.all,
   adminUserKeys.all,
-  examBankKeys.all,
-  curriculumKeys.all,
+  atlasKeys.all,
   financeRawKeys.all,
   businessKeys.all,
   classificationKeys.all,

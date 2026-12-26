@@ -1,11 +1,6 @@
 import { expect, test } from "@playwright/test";
 import { SYNTHETIC_MONTH } from "./fixtures/synthetic-finance-files.ts";
-import {
-  attachConsoleMonitor,
-  isExternalTarget,
-  loginAsTestUser,
-  waitForAppReady,
-} from "./helpers.ts";
+import { attachConsoleMonitor, loginAsTestUser, waitForAppReady } from "./helpers.ts";
 
 test.use({ viewport: { width: 390, height: 844 } });
 
@@ -102,7 +97,7 @@ async function assertMobileViewportTargets(
 
       const layer = el.closest(".mf-sheet")
         ? "sheet"
-        : el.closest(".mf-bottom-nav, .exam-tabs")
+        : el.closest(".mf-bottom-nav")
           ? "fixed-nav"
           : "main";
       rects.push({ el, desc, rect, layer });
@@ -196,40 +191,19 @@ test("mobile viewports maintain >=44px touch targets, no overlap, and zero horiz
   await expect(page).toHaveURL(new RegExp(`/motifin/transactions\\?month=${SYNTHETIC_MONTH}`));
   await assertMobileViewportTargets(page, "/motifin/transactions");
 
-  // Exam Drill: check home, settings (390px + 320px file input panel), and keyboard/disabled behavior.
+  // IT Atlas: check graph/list toggle and filter controls on mobile viewport.
   await page.getByRole("button", { name: "메뉴" }).click();
   await page
     .getByRole("navigation", { name: "주요 탐색" })
-    .getByRole("link", { name: "Exam Drill" })
+    .getByRole("link", { name: "IT Atlas" })
     .click();
-  await expect(page).toHaveURL(/\/exam/);
-  await assertMobileViewportTargets(page, "/exam");
-
-  await page
-    .getByRole("navigation", { name: "Exam Drill 메뉴" })
-    .getByRole("button", { name: "설정" })
-    .click();
-  await expect(page).toHaveURL(/\/exam\?view=settings/);
-  await assertMobileViewportTargets(page, "/exam?view=settings (390px)", {
-    width: 390,
-    height: 844,
-  });
-  await assertMobileViewportTargets(page, "/exam?view=settings (320px)", {
-    width: 320,
-    height: 568,
-  });
+  await expect(page).toHaveURL(/\/atlas/);
+  await assertMobileViewportTargets(page, "/atlas (390px)", { width: 390, height: 844 });
+  await page.getByRole("button", { name: "목록" }).click();
+  await assertMobileViewportTargets(page, "/atlas list (390px)", { width: 390, height: 844 });
+  await page.setViewportSize({ width: 320, height: 568 });
+  await assertMobileViewportTargets(page, "/atlas list (320px)", { width: 320, height: 568 });
   await page.setViewportSize({ width: 390, height: 844 });
-
-  const reviewTab = page
-    .getByRole("navigation", { name: "Exam Drill 메뉴" })
-    .getByRole("button", { name: "오답" });
-  await reviewTab.focus();
-  await page.keyboard.press("Space");
-  await expect(page).toHaveURL(/\/exam\?view=review/);
-  await assertMobileViewportTargets(page, "/exam?view=review");
-  if (!isExternalTarget) {
-    await expect(page.getByRole("button", { name: /오답 다시 풀기/ })).toBeDisabled();
-  }
 
   authMonitor.assertClean();
 });

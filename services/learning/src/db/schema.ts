@@ -1,293 +1,105 @@
 import {
   check,
-  foreignKey,
   integer,
   jsonb,
   pgTable,
   primaryKey,
   text,
+  timestamp,
   unique,
-  uniqueIndex,
 } from "drizzle-orm/pg-core";
-import type {
-  ExamConcept,
-  ExamScenario,
-  CurriculumSubject,
-  CurriculumSourceDocument,
-  CurriculumChapter,
-  CurriculumSection,
-  CurriculumSourceBlock,
-  CurriculumKnowledgePoint,
-  CurriculumQuestion,
-} from "@innova/contracts";
 import { sql } from "drizzle-orm";
+import type {
+  AtlasCrossCuttingTag,
+  AtlasEdgeRelation,
+  AtlasLayer,
+  AtlasNodeStatus,
+  AtlasReference,
+  AtlasTheorySource,
+} from "@innova/contracts";
 
-export const examBanks = pgTable("exam_banks", {
-  id: text("id").primaryKey(),
-  schema: text("schema").notNull(),
-  subject: text("subject").notNull(),
-  source: text("source").notNull(),
-  generatedAt: text("generated_at").notNull(),
-  notes: text("notes"),
-});
+export type AtlasDbNodeTier = "tier1_overlay" | "tier2_custom";
 
-export const examConcepts = pgTable(
-  "exam_concepts",
+export const atlasNodes = pgTable(
+  "atlas_nodes",
   {
-    bankId: text("bank_id")
-      .notNull()
-      .references(() => examBanks.id, { onDelete: "cascade" }),
+    ownerId: text("owner_id").notNull(),
     id: text("id").notNull(),
-    chapter: integer("chapter").notNull(),
-    deck: text("deck").notNull(),
-    term: text("term").notNull(),
-    content: jsonb("content").$type<ExamConcept>().notNull(),
-  },
-  (table) => [primaryKey({ columns: [table.bankId, table.id] })],
-);
-
-export const examScenarios = pgTable(
-  "exam_scenarios",
-  {
-    bankId: text("bank_id")
-      .notNull()
-      .references(() => examBanks.id, { onDelete: "cascade" }),
-    id: text("id").notNull(),
-    chapter: integer("chapter").notNull(),
-    content: jsonb("content").$type<ExamScenario>().notNull(),
-  },
-  (table) => [primaryKey({ columns: [table.bankId, table.id] })],
-);
-
-// Curriculum coexists with ExamBank. Composite keys scope every relationship
-// to one Subject, including source and assessment junctions.
-export const curriculumSubjects = pgTable("exam_subjects", {
-  id: text("id").primaryKey(),
-  content: jsonb("content").$type<CurriculumSubject>().notNull(),
-});
-
-export const curriculumSourceDocuments = pgTable(
-  "exam_source_documents",
-  {
-    subjectId: text("subject_id")
-      .notNull()
-      .references(() => curriculumSubjects.id, { onDelete: "cascade" }),
-    id: text("id").notNull(),
-    content: jsonb("content").$type<CurriculumSourceDocument>().notNull(),
-  },
-  (t) => [primaryKey({ columns: [t.subjectId, t.id] })],
-);
-
-export const curriculumChapters = pgTable(
-  "exam_chapters",
-  {
-    subjectId: text("subject_id")
-      .notNull()
-      .references(() => curriculumSubjects.id, { onDelete: "cascade" }),
-    id: text("id").notNull(),
-    position: integer("position").notNull(),
-    content: jsonb("content").$type<CurriculumChapter>().notNull(),
+    tier: text("tier").$type<AtlasDbNodeTier>().notNull(),
+    parentTopicId: text("parent_topic_id"),
+    layer: text("layer").$type<AtlasLayer>().notNull(),
+    pillar: text("pillar").notNull(),
+    title: text("title").notNull(),
+    keywords: jsonb("keywords").$type<string[]>().notNull().default([]),
+    decisionBoundary: text("decision_boundary").notNull(),
+    tags: jsonb("tags").$type<AtlasCrossCuttingTag[]>().notNull().default([]),
+    status: text("status").$type<AtlasNodeStatus>().notNull().default("empty"),
+    theorySummary: text("theory_summary"),
+    theorySource: text("theory_source").$type<AtlasTheorySource>(),
+    references: jsonb("references").$type<AtlasReference[]>().notNull().default([]),
+    revision: integer("revision").notNull().default(1),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+    createdBy: text("created_by").notNull(),
+    updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
+    updatedBy: text("updated_by").notNull(),
   },
   (t) => [
-    primaryKey({ columns: [t.subjectId, t.id] }),
-    unique("exam_chapters_order_unique").on(t.subjectId, t.position),
-    check("exam_chapters_position_check", sql`${t.position} >= 0`),
+    primaryKey({ columns: [t.ownerId, t.id] }),
+    check("atlas_nodes_tier_check", sql`${t.tier} in ('tier1_overlay', 'tier2_custom')`),
+    check("atlas_nodes_layer_check", sql`${t.layer} in ('L1', 'L2', 'L3')`),
+    check("atlas_nodes_status_check", sql`${t.status} in ('empty', 'theory_ready', 'defended')`),
+    check(
+      "atlas_nodes_theory_source_check",
+      sql`${t.theorySource} is null or ${t.theorySource} in ('manual', 'ai_confirmed')`,
+    ),
+    check(
+      "atlas_nodes_tier2_parent_check",
+      sql`${t.tier} <> 'tier2_custom' or ${t.parentTopicId} is not null`,
+    ),
+    check("atlas_nodes_revision_check", sql`${t.revision} >= 1`),
   ],
 );
 
-export const curriculumSections = pgTable(
-  "exam_sections",
+export const atlasEdges = pgTable(
+  "atlas_edges",
   {
-    subjectId: text("subject_id").notNull(),
+    ownerId: text("owner_id").notNull(),
     id: text("id").notNull(),
-    chapterId: text("chapter_id").notNull(),
-    parentSectionId: text("parent_section_id"),
-    position: integer("position").notNull(),
-    content: jsonb("content").$type<CurriculumSection>().notNull(),
+    sourceNodeId: text("source_node_id").notNull(),
+    targetNodeId: text("target_node_id").notNull(),
+    relationType: text("relation_type").$type<AtlasEdgeRelation>().notNull(),
+    tag: text("tag").$type<AtlasCrossCuttingTag>(),
+    note: text("note"),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+    createdBy: text("created_by").notNull(),
   },
   (t) => [
-    primaryKey({ columns: [t.subjectId, t.id] }),
-    unique("exam_sections_chapter_id_unique").on(t.subjectId, t.chapterId, t.id),
-    foreignKey({
-      columns: [t.subjectId, t.chapterId],
-      foreignColumns: [curriculumChapters.subjectId, curriculumChapters.id],
-      name: "exam_sections_chapter_fk",
-    }).onDelete("cascade"),
-    foreignKey({
-      columns: [t.subjectId, t.chapterId, t.parentSectionId],
-      foreignColumns: [t.subjectId, t.chapterId, t.id],
-      name: "exam_sections_parent_fk",
-    }).onDelete("cascade"),
-    uniqueIndex("exam_sections_root_order_unique")
-      .on(t.subjectId, t.chapterId, t.position)
-      .where(sql`${t.parentSectionId} is null`),
-    uniqueIndex("exam_sections_child_order_unique")
-      .on(t.subjectId, t.parentSectionId, t.position)
-      .where(sql`${t.parentSectionId} is not null`),
-    check("exam_sections_position_check", sql`${t.position} >= 0`),
+    primaryKey({ columns: [t.ownerId, t.id] }),
+    unique("atlas_edges_owner_unique").on(
+      t.ownerId,
+      t.sourceNodeId,
+      t.targetNodeId,
+      t.relationType,
+    ),
+    check("atlas_edges_no_self_loop_check", sql`${t.sourceNodeId} <> ${t.targetNodeId}`),
     check(
-      "exam_sections_self_parent_check",
-      sql`${t.parentSectionId} is null or ${t.parentSectionId} <> ${t.id}`,
+      "atlas_edges_relation_check",
+      sql`${t.relationType} in ('prerequisite', 'related', 'tradeoff', 'applies_to', 'cross_cutting')`,
+    ),
+    check(
+      "atlas_edges_tag_check",
+      sql`${t.tag} is null or ${t.tag} in ('performance', 'resilience', 'cost', 'tradeoff', 'compliance', 'automation')`,
     ),
   ],
 );
 
-export const curriculumSourceBlocks = pgTable(
-  "exam_source_blocks",
+export const atlasDeletedNodes = pgTable(
+  "atlas_deleted_nodes",
   {
-    subjectId: text("subject_id").notNull(),
-    id: text("id").notNull(),
-    sectionId: text("section_id").notNull(),
-    sourceDocumentId: text("source_document_id").notNull(),
-    position: integer("position").notNull(),
-    revision: text("revision").notNull(),
-    content: jsonb("content").$type<CurriculumSourceBlock>().notNull(),
+    ownerId: text("owner_id").notNull(),
+    nodeId: text("node_id").notNull(),
+    deletedAt: timestamp("deleted_at", { withTimezone: true }).notNull().defaultNow(),
+    deletedBy: text("deleted_by").notNull(),
   },
-  (t) => [
-    primaryKey({ columns: [t.subjectId, t.id] }),
-    unique("exam_source_blocks_revision_unique").on(t.subjectId, t.id, t.revision),
-    unique("exam_source_blocks_order_unique").on(t.subjectId, t.sectionId, t.position),
-    foreignKey({
-      columns: [t.subjectId, t.sectionId],
-      foreignColumns: [curriculumSections.subjectId, curriculumSections.id],
-      name: "exam_source_blocks_section_fk",
-    }).onDelete("cascade"),
-    foreignKey({
-      columns: [t.subjectId, t.sourceDocumentId],
-      foreignColumns: [curriculumSourceDocuments.subjectId, curriculumSourceDocuments.id],
-      name: "exam_source_blocks_document_fk",
-    }).onDelete("cascade"),
-    check("exam_source_blocks_position_check", sql`${t.position} >= 0`),
-  ],
-);
-
-export const curriculumKnowledgePoints = pgTable(
-  "exam_knowledge_points",
-  {
-    subjectId: text("subject_id").notNull(),
-    id: text("id").notNull(),
-    sectionId: text("section_id").notNull(),
-    content: jsonb("content").$type<CurriculumKnowledgePoint>().notNull(),
-  },
-  (t) => [
-    primaryKey({ columns: [t.subjectId, t.id] }),
-    foreignKey({
-      columns: [t.subjectId, t.sectionId],
-      foreignColumns: [curriculumSections.subjectId, curriculumSections.id],
-      name: "exam_knowledge_points_section_fk",
-    }).onDelete("cascade"),
-  ],
-);
-
-export const curriculumQuestions = pgTable(
-  "exam_questions",
-  {
-    subjectId: text("subject_id").notNull(),
-    id: text("id").notNull(),
-    chapterId: text("chapter_id").notNull(),
-    sectionId: text("section_id"),
-    position: integer("position").notNull(),
-    sourceBlockId: text("source_block_id").notNull(),
-    sourceRevision: text("source_revision").notNull(),
-    content: jsonb("content").$type<CurriculumQuestion>().notNull(),
-  },
-  (t) => [
-    primaryKey({ columns: [t.subjectId, t.id] }),
-    foreignKey({
-      columns: [t.subjectId, t.chapterId],
-      foreignColumns: [curriculumChapters.subjectId, curriculumChapters.id],
-      name: "exam_questions_chapter_fk",
-    }).onDelete("cascade"),
-    foreignKey({
-      columns: [t.subjectId, t.chapterId, t.sectionId],
-      foreignColumns: [
-        curriculumSections.subjectId,
-        curriculumSections.chapterId,
-        curriculumSections.id,
-      ],
-      name: "exam_questions_section_fk",
-    }).onDelete("cascade"),
-    foreignKey({
-      columns: [t.subjectId, t.sourceBlockId, t.sourceRevision],
-      foreignColumns: [
-        curriculumSourceBlocks.subjectId,
-        curriculumSourceBlocks.id,
-        curriculumSourceBlocks.revision,
-      ],
-      name: "exam_questions_source_revision_fk",
-    }).onDelete("cascade"),
-    uniqueIndex("exam_questions_chapter_order_unique")
-      .on(t.subjectId, t.chapterId, t.position)
-      .where(sql`${t.sectionId} is null`),
-    uniqueIndex("exam_questions_section_order_unique")
-      .on(t.subjectId, t.sectionId, t.position)
-      .where(sql`${t.sectionId} is not null`),
-    check("exam_questions_position_check", sql`${t.position} >= 0`),
-  ],
-);
-
-export const curriculumKnowledgePointSources = pgTable(
-  "exam_knowledge_point_sources",
-  {
-    subjectId: text("subject_id").notNull(),
-    knowledgePointId: text("knowledge_point_id").notNull(),
-    sourceBlockId: text("source_block_id").notNull(),
-  },
-  (t) => [
-    primaryKey({ columns: [t.subjectId, t.knowledgePointId, t.sourceBlockId] }),
-    foreignKey({
-      columns: [t.subjectId, t.knowledgePointId],
-      foreignColumns: [curriculumKnowledgePoints.subjectId, curriculumKnowledgePoints.id],
-      name: "exam_kp_sources_knowledge_fk",
-    }).onDelete("cascade"),
-    foreignKey({
-      columns: [t.subjectId, t.sourceBlockId],
-      foreignColumns: [curriculumSourceBlocks.subjectId, curriculumSourceBlocks.id],
-      name: "exam_kp_sources_block_fk",
-    }).onDelete("cascade"),
-  ],
-);
-
-export const curriculumQuestionSources = pgTable(
-  "exam_question_sources",
-  {
-    subjectId: text("subject_id").notNull(),
-    questionId: text("question_id").notNull(),
-    sourceBlockId: text("source_block_id").notNull(),
-  },
-  (t) => [
-    primaryKey({ columns: [t.subjectId, t.questionId, t.sourceBlockId] }),
-    foreignKey({
-      columns: [t.subjectId, t.questionId],
-      foreignColumns: [curriculumQuestions.subjectId, curriculumQuestions.id],
-      name: "exam_question_sources_question_fk",
-    }).onDelete("cascade"),
-    foreignKey({
-      columns: [t.subjectId, t.sourceBlockId],
-      foreignColumns: [curriculumSourceBlocks.subjectId, curriculumSourceBlocks.id],
-      name: "exam_question_sources_block_fk",
-    }).onDelete("cascade"),
-  ],
-);
-
-export const curriculumQuestionKnowledgePoints = pgTable(
-  "exam_question_knowledge_points",
-  {
-    subjectId: text("subject_id").notNull(),
-    questionId: text("question_id").notNull(),
-    knowledgePointId: text("knowledge_point_id").notNull(),
-  },
-  (t) => [
-    primaryKey({ columns: [t.subjectId, t.questionId, t.knowledgePointId] }),
-    foreignKey({
-      columns: [t.subjectId, t.questionId],
-      foreignColumns: [curriculumQuestions.subjectId, curriculumQuestions.id],
-      name: "exam_question_knowledge_question_fk",
-    }).onDelete("cascade"),
-    foreignKey({
-      columns: [t.subjectId, t.knowledgePointId],
-      foreignColumns: [curriculumKnowledgePoints.subjectId, curriculumKnowledgePoints.id],
-      name: "exam_question_knowledge_point_fk",
-    }).onDelete("cascade"),
-  ],
+  (t) => [primaryKey({ columns: [t.ownerId, t.nodeId] })],
 );

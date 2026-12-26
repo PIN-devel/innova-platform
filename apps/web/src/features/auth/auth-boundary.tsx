@@ -9,7 +9,7 @@ import { useCurrentUser, useSessionScope } from "./hooks";
 import {
   getAdminRedirect,
   getApprovalPendingRedirect,
-  getExamRedirect,
+  getApprovedRedirect,
   getPostAuthPath,
   getSignupRejectedRedirect,
 } from "./route-access";
@@ -57,7 +57,7 @@ function LiveAccessBoundary({ access }: { access: Exclude<Access, "ai"> }) {
       />
     );
   const redirect = {
-    exam: getExamRedirect,
+    approved: getApprovedRedirect,
     admin: getAdminRedirect,
     pending: getApprovalPendingRedirect,
     rejected: getSignupRejectedRedirect,
@@ -65,7 +65,7 @@ function LiveAccessBoundary({ access }: { access: Exclude<Access, "ai"> }) {
   if (redirect) return <Navigate to={redirect} replace />;
   return <Outlet key={`${user.id}:${user.role}:${user.approvalStatus}:${epoch}`} />;
 }
-export const RequireAuth = () => <LiveAccessBoundary access="exam" />;
+export const RequireAuth = () => <LiveAccessBoundary access="approved" />;
 export const RequireAdmin = () => <LiveAccessBoundary access="admin" />;
 export const RequireApprovalPending = () => <LiveAccessBoundary access="pending" />;
 export const RequireSignupRejected = () => <LiveAccessBoundary access="rejected" />;
@@ -125,10 +125,10 @@ export function RequireAiAdmin() {
               </>
             ) : (
               <Link
-                to={user.approvalStatus === "pending" ? "/approval-pending" : "/exam"}
+                to={user.approvalStatus === "pending" ? "/approval-pending" : "/atlas"}
                 className={buttonVariants()}
               >
-                {user.approvalStatus === "pending" ? "승인 대기 안내" : "Exam Drill 열기"}
+                {user.approvalStatus === "pending" ? "승인 대기 안내" : "IT Atlas 열기"}
               </Link>
             )}
           </div>

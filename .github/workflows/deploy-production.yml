@@ -275,7 +275,7 @@ jobs:
       AUTH_SERVICE_URL_FROM_JOB: ${{ needs.deploy-auth.outputs.auth_url }}
       UPSTREAM_AUTH_URL: ${{ vars.UPSTREAM_AUTH_URL || secrets.UPSTREAM_AUTH_URL }}
       JWT_SECRET: ${{ secrets.JWT_SECRET }}
-      CURRICULUM_ASSET_BUCKET: ${{ vars.CURRICULUM_ASSET_BUCKET || secrets.CURRICULUM_ASSET_BUCKET || 'innova-assets' }}
+      LEARNING_ALLOWED_ORIGINS: ${{ vars.LEARNING_ALLOWED_ORIGINS || secrets.LEARNING_ALLOWED_ORIGINS || vars.ALLOWED_ORIGINS || secrets.ALLOWED_ORIGINS }}
       UPSTASH_REDIS_REST_URL: ${{ secrets.UPSTASH_REDIS_REST_URL }}
       UPSTASH_REDIS_REST_TOKEN: ${{ secrets.UPSTASH_REDIS_REST_TOKEN }}
       INTERNAL_EVENT_TOKEN: ${{ secrets.INTERNAL_EVENT_TOKEN }}
@@ -372,7 +372,8 @@ jobs:
         if: steps.check_config.outputs.configured == 'true'
         run: |
           AUTH_URL="${{ steps.resolve_auth.outputs.auth_url }}"
-          ENV_VARS="^||^NODE_ENV=production||AUTH_COOKIE_NAME=innova_auth||DATABASE_URL=${LEARNING_DATABASE_URL}||AUTH_SERVICE_URL=${AUTH_URL}||JWT_SECRET=${JWT_SECRET}||CURRICULUM_ASSET_BUCKET=${CURRICULUM_ASSET_BUCKET}||GCP_IAM_AUTH_ENABLED=true"
+          ORIGINS="${LEARNING_ALLOWED_ORIGINS:-https://innovaplatform.web.app,https://innovaplatform.firebaseapp.com}"
+          ENV_VARS="^||^NODE_ENV=production||AUTH_COOKIE_NAME=innova_auth||DATABASE_URL=${LEARNING_DATABASE_URL}||AUTH_SERVICE_URL=${AUTH_URL}||JWT_SECRET=${JWT_SECRET}||LEARNING_ALLOWED_ORIGINS=${ORIGINS}||GCP_IAM_AUTH_ENABLED=true"
           if [ -n "${UPSTASH_REDIS_REST_URL}" ] && [ -n "${UPSTASH_REDIS_REST_TOKEN}" ]; then
             ENV_VARS="${ENV_VARS}||UPSTASH_REDIS_REST_URL=${UPSTASH_REDIS_REST_URL}||UPSTASH_REDIS_REST_TOKEN=${UPSTASH_REDIS_REST_TOKEN}"
           fi

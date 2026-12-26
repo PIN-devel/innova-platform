@@ -57,7 +57,7 @@ routes:
                    ngx.header['Access-Control-Allow-Origin'] = origin;
                    ngx.header['Access-Control-Allow-Credentials'] = 'true';
                    ngx.header['Access-Control-Allow-Methods'] = 'GET, POST, PUT, PATCH, DELETE, OPTIONS';
-                   ngx.header['Access-Control-Allow-Headers'] = 'Content-Type, Accept, Authorization, X-Expected-User, X-Finance-Request, X-Request-Id';
+                   ngx.header['Access-Control-Allow-Headers'] = 'Content-Type, Accept, Authorization, X-Expected-User, X-Finance-Request, X-Atlas-Request, X-Request-Id';
                    ngx.header['Access-Control-Max-Age'] = '86400';
                    ngx.header['Vary'] = 'Origin';
                    ngx.status = 204;
@@ -211,7 +211,7 @@ routes:
                    ngx.header['Access-Control-Allow-Origin'] = origin;
                    ngx.header['Access-Control-Allow-Credentials'] = 'true';
                    ngx.header['Access-Control-Allow-Methods'] = 'GET, POST, PUT, PATCH, DELETE, OPTIONS';
-                   ngx.header['Access-Control-Allow-Headers'] = 'Content-Type, Accept, Authorization, X-Expected-User, X-Finance-Request, X-Request-Id';
+                   ngx.header['Access-Control-Allow-Headers'] = 'Content-Type, Accept, Authorization, X-Expected-User, X-Finance-Request, X-Atlas-Request, X-Request-Id';
                    ngx.header['Access-Control-Max-Age'] = '86400';
                    ngx.header['Vary'] = 'Origin';
                    ngx.status = 204;
@@ -365,7 +365,7 @@ routes:
                    ngx.header['Access-Control-Allow-Origin'] = origin;
                    ngx.header['Access-Control-Allow-Credentials'] = 'true';
                    ngx.header['Access-Control-Allow-Methods'] = 'GET, POST, PUT, PATCH, DELETE, OPTIONS';
-                   ngx.header['Access-Control-Allow-Headers'] = 'Content-Type, Accept, Authorization, X-Expected-User, X-Finance-Request, X-Request-Id';
+                   ngx.header['Access-Control-Allow-Headers'] = 'Content-Type, Accept, Authorization, X-Expected-User, X-Finance-Request, X-Atlas-Request, X-Request-Id';
                    ngx.header['Access-Control-Max-Age'] = '86400';
                    ngx.header['Vary'] = 'Origin';
                    ngx.status = 204;
@@ -482,8 +482,7 @@ routes:
 
   - id: learning-service-proxy
     uris:
-      - /api/exam/*
-      - /api/curriculum/*
+      - /api/atlas/*
     priority: 10
     upstream:
       type: roundrobin
@@ -520,7 +519,7 @@ routes:
                    ngx.header['Access-Control-Allow-Origin'] = origin;
                    ngx.header['Access-Control-Allow-Credentials'] = 'true';
                    ngx.header['Access-Control-Allow-Methods'] = 'GET, POST, PUT, PATCH, DELETE, OPTIONS';
-                   ngx.header['Access-Control-Allow-Headers'] = 'Content-Type, Accept, Authorization, X-Expected-User, X-Finance-Request, X-Request-Id';
+                   ngx.header['Access-Control-Allow-Headers'] = 'Content-Type, Accept, Authorization, X-Expected-User, X-Finance-Request, X-Atlas-Request, X-Request-Id';
                    ngx.header['Access-Control-Max-Age'] = '86400';
                    ngx.header['Vary'] = 'Origin';
                    ngx.status = 204;

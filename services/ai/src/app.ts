@@ -24,6 +24,7 @@ import {
 } from "@innova/auth-kit";
 import { createUserLookup, type UserLookup } from "./users.js";
 import { aiChatRoutes } from "./routes/ai-chat.js";
+import { aiAtlasRoutes } from "./routes/ai-atlas.js";
 import { internalEventRoutes } from "./routes/internal-events.js";
 import {
   DistributedExaoneRateGate,
@@ -215,6 +216,13 @@ export function buildApp({
 
   app.register(aiChatRoutes, {
     prefix: "/api/ai/chat",
+    users,
+    provider,
+    streamTimeoutMs,
+    allowedOrigins: aiAllowedOrigins,
+  });
+  app.register(aiAtlasRoutes, {
+    prefix: "/api/ai/atlas",
     users,
     provider,
     streamTimeoutMs,
