@@ -19,10 +19,6 @@
 #      - FINANCE_PDF_PASSWORD_ACTIVE_KEY_VERSION (e.g. v1)
 #      - INTERNAL_EVENT_TOKEN (required for /internal/events/* webhooks when NODE_ENV=production)
 #      - UPSTASH_REDIS_REST_URL / UPSTASH_REDIS_REST_TOKEN (defaults to InMemory fallback when unset)
-#      - CURRICULUM_ASSET_ROOT (container path for private curriculum assets, e.g. /app/curriculum-assets when mounted)
-#      - CURRICULUM_ASSET_HOST_DIR (host path to bind-mount when using CURRICULUM_ASSET_ROOT)
-#      - CURRICULUM_ASSET_BUCKET (GCS bucket; keep unset outside GCP to use CURRICULUM_ASSET_ROOT)
-#      - GCP_STORAGE_TOKEN (static Bearer token when reading private GCS bucket without GCP metadata server)
 #      - EXAONE_API_KEY / EXAONE_API_BASE_URL (for AI service)
 #      - ALLOWED_ORIGINS (comma-separated browser origins)
 #      - NODE_ENV (defaults to production; API Gateway sets __session with Secure unconditionally, so use http://localhost:8080 trustworthy origin or TLS termination locally)
@@ -33,7 +29,7 @@
 #   4. Access API Gateway at:
 #      http://localhost:8080/health
 #      http://localhost:8080/api/auth/...
-#      http://localhost:8080/api/exam/...
+#      http://localhost:8080/api/atlas/...
 #      http://localhost:8080/api/finance/...
 #      http://localhost:8080/api/ai/...
 # ==============================================================================
@@ -102,15 +98,10 @@ services:
       - AUTH_SERVICE_URL=http://auth-service:8080
       - JWT_SECRET=${JWT_SECRET}
       - GCP_IAM_AUTH_ENABLED=${GCP_IAM_AUTH_ENABLED:-false}
-      - CURRICULUM_ASSET_BUCKET=${CURRICULUM_ASSET_BUCKET:-}
-      - CURRICULUM_ASSET_ROOT=${CURRICULUM_ASSET_ROOT:-}
-      - GCP_STORAGE_TOKEN=${GCP_STORAGE_TOKEN:-}
+      - LEARNING_ALLOWED_ORIGINS=${LEARNING_ALLOWED_ORIGINS:-http://localhost:5173,http://localhost:5174,http://127.0.0.1:5173,http://127.0.0.1:5174,http://localhost:8080}
       - INTERNAL_EVENT_TOKEN=${INTERNAL_EVENT_TOKEN:-}
       - UPSTASH_REDIS_REST_URL=${UPSTASH_REDIS_REST_URL:-}
       - UPSTASH_REDIS_REST_TOKEN=${UPSTASH_REDIS_REST_TOKEN:-}
-    # Uncomment and set CURRICULUM_ASSET_ROOT=/app/curriculum-assets to serve local curriculum assets:
-    # volumes:
-    #   - ${CURRICULUM_ASSET_HOST_DIR:-./private-data/curriculum-assets}:/app/curriculum-assets:ro
     networks:
       - innova-network
 

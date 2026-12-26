@@ -1,7 +1,12 @@
-import type { AiChatMessage, AiChatStreamEvent, AiReasoningEffort } from "@innova/contracts";
+import type { AiChatStreamEvent, AiReasoningEffort } from "@innova/contracts";
+
+export interface AiProviderMessage {
+  role: "system" | "user" | "assistant";
+  content: string;
+}
 
 export interface AiChatStreamRequestParams {
-  messages: AiChatMessage[];
+  messages: AiProviderMessage[];
   reasoningEffort?: AiReasoningEffort;
   signal?: AbortSignal;
 }

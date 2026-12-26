@@ -9,7 +9,7 @@ import { ApiError } from "@/shared/api/client";
 export const securityLoader =
   (client: QueryClient) =>
   async ({ request, context }: LoaderFunctionArgs) => {
-    const { user, epoch } = requireAccess(context, client, request, "exam");
+    const { user, epoch } = requireAccess(context, client, request, "approved");
     await loadRouteQuery(client, pdfPasswordStatusQuery(client, user!.id, epoch), request, () =>
       assertSessionVersion(client, epoch),
     );
@@ -18,7 +18,7 @@ export const securityLoader =
 export const securityAction =
   (client: QueryClient) =>
   async ({ request, context }: ActionFunctionArgs) => {
-    const { user, epoch } = requireAccess(context, client, request, "exam");
+    const { user, epoch } = requireAccess(context, client, request, "approved");
     try {
       const form = await request.formData();
       if (form.get("intent") !== "delete-pdf-password") throw Error("Invalid action");

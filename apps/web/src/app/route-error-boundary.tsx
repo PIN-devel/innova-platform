@@ -6,13 +6,13 @@ import { ErrorState } from "@/shared/ui/error-state";
 import { NotFoundPage } from "@/pages/not-found/not-found-page";
 import { MotifinContentLayout } from "./motifin-content-layout";
 import RootLayout from "./root-layout";
-import { ExamContentLayout, StandardContentLayout } from "./content-layouts";
+import { AtlasContentLayout, StandardContentLayout } from "./content-layouts";
 
-function RouteErrorBoundary({ exam = false }: { exam?: boolean }) {
+function RouteErrorBoundary({ atlas = false }: { atlas?: boolean }) {
   const error = useRouteError();
   const refresh = useRouteRefresh();
 
-  if (!exam && isRouteErrorResponse(error) && error.status === 404) {
+  if (!atlas && isRouteErrorResponse(error) && error.status === 404) {
     return <NotFoundPage />;
   }
 
@@ -23,9 +23,9 @@ function RouteErrorBoundary({ exam = false }: { exam?: boolean }) {
       action={
         <div className="flex flex-wrap gap-2">
           <Button onClick={() => void refresh()}>다시 시도</Button>
-          {exam && (
-            <Link to="/exam" className={buttonVariants({ variant: "outline" })}>
-              기본 은행 열기
+          {atlas && (
+            <Link to="/atlas" className={buttonVariants({ variant: "outline" })}>
+              IT Atlas 열기
             </Link>
           )}
           <Link to="/" className={buttonVariants({ variant: "outline" })}>
@@ -45,11 +45,11 @@ export function StandardContentErrorBoundary() {
   );
 }
 
-export function ExamContentErrorBoundary() {
+export function AtlasContentErrorBoundary() {
   return (
-    <ExamContentLayout>
-      <RouteErrorBoundary exam />
-    </ExamContentLayout>
+    <AtlasContentLayout>
+      <RouteErrorBoundary atlas />
+    </AtlasContentLayout>
   );
 }
 

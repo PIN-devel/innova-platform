@@ -8,7 +8,7 @@ import { loadRouteQuery } from "@/shared/lib/router-query/route-query";
 export const reviewLoader =
   (client: QueryClient) =>
   async ({ request, context }: LoaderFunctionArgs) => {
-    const { user, epoch } = requireAccess(context, client, request, "exam");
+    const { user, epoch } = requireAccess(context, client, request, "approved");
     await loadRouteQuery(
       client,
       reviewQuery(client, user!.id, epoch, selectedReviewMonth(request.url)),

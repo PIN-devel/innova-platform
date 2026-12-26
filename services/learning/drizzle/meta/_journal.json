@@ -8,6 +8,13 @@
       "when": 1794400385746,
       "tag": "0000_living_princess_powerful",
       "breakpoints": true
+    },
+    {
+      "idx": 1,
+      "version": "7",
+      "when": 1798282832885,
+      "tag": "0001_atlas_init",
+      "breakpoints": true
     }
   ]
 }

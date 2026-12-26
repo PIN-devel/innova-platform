@@ -6,6 +6,8 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { createMemoryRouter, RouterProvider } from "react-router";
 import { createServer } from "vite";
 import {
+  ATLAS_CANONICAL_EDGES,
+  ATLAS_CANONICAL_TOPICS,
   buildFinanceReview,
   buildFinanceAnalysis,
   buildSchedule,
@@ -17,10 +19,31 @@ import {
 let vite;
 let createAppRoutes;
 let currentUserQuery;
-let examBankQuery;
+let atlasGraphQuery;
 let pendingUsersQuery;
 let ApiError;
 let attachSessionRevalidationListeners;
+
+const sampleGraph = () => ({
+  nodes: ATLAS_CANONICAL_TOPICS.map((topic) => ({
+    ...topic,
+    tier: "tier1_seed",
+    parentTopicId: null,
+    keywords: [...topic.keywords],
+    tags: [...topic.tags],
+    status: "empty",
+    theorySummary: null,
+    theorySource: null,
+    references: [],
+    revision: 0,
+    updatedAt: null,
+  })),
+  edges: ATLAS_CANONICAL_EDGES.map((edge) => ({
+    ...edge,
+    isCanonical: true,
+    createdAt: null,
+  })),
+});
 
 before(async () => {
   vite = await createServer({
@@ -32,20 +55,18 @@ before(async () => {
     "/src/features/auth/revalidation-listeners.ts",
   ));
   ({ currentUserQuery } = await vite.ssrLoadModule("/src/entities/auth/queries.ts"));
-  ({ examBankQuery } = await vite.ssrLoadModule("/src/entities/exam-bank/queries.ts"));
+  ({ atlasGraphQuery } = await vite.ssrLoadModule("/src/entities/atlas/queries.ts"));
   ({ pendingUsersQuery } = await vite.ssrLoadModule("/src/entities/admin-users/queries.ts"));
   ({ ApiError } = await vite.ssrLoadModule("/src/shared/api/client.ts"));
-  globalThis.localStorage = { getItem: () => null };
 });
 after(async () => {
-  delete globalThis.localStorage;
   await vite?.close();
 });
 
-async function renderRoute(path, user, bank, customizeRoutes, configureQuery) {
+async function renderRoute(path, user, graph, customizeRoutes, configureQuery) {
   const queryClient = new QueryClient({ defaultOptions: { queries: { enabled: false } } });
   if (user !== undefined) queryClient.setQueryData(currentUserQuery().queryKey, user);
-  if (bank) queryClient.setQueryData(examBankQuery("aws-sap").queryKey, { bank });
+  if (graph && user) queryClient.setQueryData(atlasGraphQuery(user.id, 0).queryKey, graph);
   configureQuery?.(queryClient);
   const routes = createAppRoutes(queryClient);
   async function loadLazy(routes) {
@@ -61,7 +82,7 @@ async function renderRoute(path, user, bank, customizeRoutes, configureQuery) {
   }
   await loadLazy(routes);
   const hydrationData = customizeRoutes?.(routes) ?? {
-    loaderData: { root: null, admin: null, exam: null },
+    loaderData: { root: null, admin: null, atlas: null },
   };
   const router = createMemoryRouter(routes, {
     initialEntries: [path],
@@ -79,23 +100,25 @@ async function renderRoute(path, user, bank, customizeRoutes, configureQuery) {
   return html;
 }
 
-test("platform shell persists across standard routes and exam loading, with a single main landmark", async () => {
+test("platform shell persists across standard routes and atlas loading, with a single main landmark", async () => {
   const user = { id: "1", email: "admin@example.com", role: "admin", approvalStatus: "approved" };
-  for (const path of ["/", "/login", "/admin/users", "/missing", "/exam"]) {
+  for (const path of ["/", "/login", "/admin/users", "/missing", "/exam", "/atlas"]) {
     const html = await renderRoute(path, user);
     assert.match(html, /Innova Platform/);
     assert.match(html, /aria-label="주요 탐색"/);
-    assert.match(html, /href="\/exam"/);
+    assert.match(html, /href="\/atlas"/);
+    assert.doesNotMatch(html, /href="\/exam"/);
     assert.equal((html.match(/<main\b/g) ?? []).length, 1, path);
   }
+  const retiredExam = await renderRoute("/exam", user);
+  assert.match(retiredExam, /페이지를 찾을 수 없습니다/);
 });
 
-test("exam and admin first queries show page-shaped skeletons without empty or interactive content", async () => {
+test("atlas and admin first queries show page-shaped skeletons without interactive content", async () => {
   const user = { id: "1", email: "admin@example.com", role: "admin", approvalStatus: "approved" };
-  const exam = await renderRoute("/exam", user);
-  assert.match(exam, /문항 은행을 불러오는 중입니다/);
-  assert.match(exam, /data-slot="skeleton"/);
-  assert.doesNotMatch(exam, /aria-label="Exam Drill 메뉴"|레슨 시작|0개 개념/);
+  const atlas = await renderRoute("/atlas", user);
+  assert.match(atlas, /IT Atlas 지식 지도를 불러오는 중입니다/);
+  assert.match(atlas, /data-slot="skeleton"/);
 
   const admin = await renderRoute("/admin/users", user);
   assert.match(admin, /승인 대기 사용자를 불러오는 중입니다/);
@@ -103,29 +126,29 @@ test("exam and admin first queries show page-shaped skeletons without empty or i
   assert.doesNotMatch(admin, /현재 승인 대기 중인 사용자가 없습니다|>승인<\/button>/);
 });
 
-test("existing exam and admin data remain visible during fetch and after recoverable fetch errors", async () => {
+test("existing atlas and admin data remain visible during fetch and after recoverable fetch errors", async () => {
   const user = { id: "1", email: "admin@example.com", role: "admin", approvalStatus: "approved" };
-  const bank = { subject: "AWS SAP", concepts: [{ id: "note-1" }], scenarios: [] };
+  const graph = sampleGraph();
   const users = [{ id: "2", email: "pending@example.com", approvalStatus: "pending" }];
-  const refreshExam = await renderRoute("/exam", user, bank, undefined, (client) => {
+
+  const refreshAtlas = await renderRoute("/atlas", user, graph, undefined, (client) => {
     client
       .getQueryCache()
-      .find({ queryKey: examBankQuery("aws-sap").queryKey })
+      .find({ queryKey: atlasGraphQuery(user.id, 0).queryKey })
       .setState({ fetchStatus: "fetching" });
   });
-  assert.match(refreshExam, /문항 은행 갱신 중…/);
-  assert.match(refreshExam, /레슨 시작/);
-  assert.doesNotMatch(refreshExam, /data-slot="skeleton"/);
+  assert.match(refreshAtlas, /지식 지도 갱신 중…/);
+  assert.match(refreshAtlas, /현대 IT Engineering 지식 지도/);
+  assert.doesNotMatch(refreshAtlas, /data-slot="skeleton"/);
 
-  const failedExam = await renderRoute("/exam", user, bank, undefined, (client) => {
+  const failedAtlas = await renderRoute("/atlas", user, graph, undefined, (client) => {
     client
       .getQueryCache()
-      .find({ queryKey: examBankQuery("aws-sap").queryKey })
+      .find({ queryKey: atlasGraphQuery(user.id, 0).queryKey })
       .setState({ status: "error", error: new Error("offline") });
   });
-  assert.match(failedExam, /마지막 조회 결과를 표시합니다/);
-  assert.match(failedExam, /레슨 시작/);
-  assert.match(failedExam, /다시 시도/);
+  assert.match(failedAtlas, /마지막 조회 결과를 표시합니다/);
+  assert.match(failedAtlas, /다시 시도/);
 
   const refreshAdmin = await renderRoute("/admin/users", user, undefined, undefined, (client) => {
     client.setQueryData(pendingUsersQuery().queryKey, users);
@@ -150,84 +173,26 @@ test("existing exam and admin data remain visible during fetch and after recover
   assert.match(failedAdmin, /다시 시도/);
 });
 
-test("empty results appear only after loading, while initial errors keep retry actions", async () => {
+test("atlas renders 28 topics inside the common shell without duplicate account actions", async () => {
   const user = { id: "1", email: "admin@example.com", role: "admin", approvalStatus: "approved" };
-  const emptyExam = await renderRoute("/exam", user, {
-    subject: "AWS SAP",
-    concepts: [],
-    scenarios: [],
-  });
-  assert.match(emptyExam, /학습할 문항이 없습니다/);
-  assert.doesNotMatch(emptyExam, /레슨 시작/);
-
-  const emptyAdmin = await renderRoute("/admin/users", user, undefined, undefined, (client) => {
-    client.setQueryData(pendingUsersQuery().queryKey, []);
-  });
-  assert.match(emptyAdmin, /현재 승인 대기 중인 사용자가 없습니다/);
-
-  for (const [path, options] of [
-    ["/exam", examBankQuery("aws-sap")],
-    ["/admin/users", pendingUsersQuery()],
-  ]) {
-    const failed = await renderRoute(path, user, undefined, undefined, (client) => {
-      client
-        .getQueryCache()
-        .build(client, options)
-        .setState({ status: "error", error: new Error("offline"), fetchStatus: "idle" });
-    });
-    assert.match(failed, /불러오지 못했습니다/);
-    assert.match(failed, /다시 시도/);
-    assert.doesNotMatch(failed, /data-slot="skeleton"/);
-  }
-});
-
-test("access errors still block previously cached exam and admin content", async () => {
-  const user = { id: "1", email: "admin@example.com", role: "admin", approvalStatus: "approved" };
-  const forbidden = new ApiError("forbidden", 403, {
-    error: { code: "FORBIDDEN", message: "forbidden" },
-  });
-  const exam = await renderRoute(
-    "/exam",
-    user,
-    { subject: "AWS SAP", concepts: [{ id: "note-1" }], scenarios: [] },
-    undefined,
-    (client) => {
-      client
-        .getQueryCache()
-        .find({ queryKey: examBankQuery("aws-sap").queryKey })
-        .setState({ status: "error", error: forbidden });
-    },
-  );
-  assert.match(exam, /문항 은행을 불러오지 못했습니다/);
-  assert.doesNotMatch(exam, /레슨 시작/);
-
-  const admin = await renderRoute("/admin/users", user, undefined, undefined, (client) => {
-    client.setQueryData(pendingUsersQuery().queryKey, [{ id: "2", email: "pending@example.com" }]);
-    client
-      .getQueryCache()
-      .find({ queryKey: pendingUsersQuery().queryKey })
-      .setState({ status: "error", error: forbidden });
-  });
-  assert.match(admin, /승인 대기 사용자를 불러오지 못했습니다/);
-  assert.doesNotMatch(admin, /pending@example.com/);
-});
-
-test("exam learning header and tabs stay inside the common shell without duplicate account actions", async () => {
-  const user = { id: "1", email: "admin@example.com", role: "admin", approvalStatus: "approved" };
-  const html = await renderRoute("/exam", user, {
-    subject: "AWS SAP",
-    concepts: [],
-    scenarios: [],
-  });
-  assert.match(html, /aria-label="Exam Drill 메뉴"/);
-  assert.match(html, /AWS SAP · 0개 개념/);
+  const html = await renderRoute("/atlas", user, sampleGraph());
+  assert.match(html, /전체 계층 \(28\)/);
+  assert.match(html, /AI로 이론 초안 채우기/);
+  assert.match(html, /추상화된 설계\/학습 질문/);
   assert.equal((html.match(/<main\b/g) ?? []).length, 1);
   assert.equal((html.match(/로그아웃/g) ?? []).length, 1);
   assert.equal((html.match(/사용자 승인/g) ?? []).length, 1);
 });
 
+test("member user sees IT Atlas graph without admin-only AI fill button", async () => {
+  const user = { id: "2", email: "member@example.com", role: "member", approvalStatus: "approved" };
+  const html = await renderRoute("/atlas", user, sampleGraph());
+  assert.match(html, /전체 계층 \(28\)/);
+  assert.doesNotMatch(html, /AI로 이론 초안 채우기/);
+});
+
 test("auth check and nested route errors render within the common shell", async () => {
-  const checking = await renderRoute("/exam");
+  const checking = await renderRoute("/atlas");
   assert.match(checking, /계정 정보를 확인하고 있습니다/);
   assert.equal((checking.match(/<main\b/g) ?? []).length, 1);
 
@@ -240,15 +205,15 @@ test("auth check and nested route errors render within the common shell", async 
   assert.match(failed, /Innova Platform/);
   assert.equal((failed.match(/<main\b/g) ?? []).length, 1);
 
-  const examFailed = await renderRoute("/exam", user, undefined, (routes) => {
-    assert.ok(routes[0].children.some((route) => route.id === "exam-layout"));
-    return { loaderData: {}, errors: { "exam-layout": new Error("exam failed") } };
+  const atlasFailed = await renderRoute("/atlas", user, undefined, (routes) => {
+    assert.ok(routes[0].children.some((route) => route.id === "atlas-layout"));
+    return { loaderData: {}, errors: { "atlas-layout": new Error("atlas failed") } };
   });
-  assert.match(examFailed, /페이지를 표시하지 못했습니다/);
-  assert.match(examFailed, /<a\b[^>]*href="\/exam"[^>]*>기본 은행 열기<\/a>/);
-  assert.match(examFailed, /<a\b[^>]*href="\/"[^>]*>홈으로<\/a>/);
-  assert.match(examFailed, /aria-label="주요 탐색"/);
-  assert.equal((examFailed.match(/<main\b/g) ?? []).length, 1);
+  assert.match(atlasFailed, /페이지를 표시하지 못했습니다/);
+  assert.match(atlasFailed, /<a\b[^>]*href="\/atlas"[^>]*>IT Atlas 열기<\/a>/);
+  assert.match(atlasFailed, /<a\b[^>]*href="\/"[^>]*>홈으로<\/a>/);
+  assert.match(atlasFailed, /aria-label="주요 탐색"/);
+  assert.equal((atlasFailed.match(/<main\b/g) ?? []).length, 1);
 
   const rootFailed = await renderRoute("/", user, undefined, (routes) => {
     routes[0].id = "root-layout";

@@ -15,7 +15,7 @@ import { pdfPasswordStatusQuery } from "@/entities/finance-pdf-password/queries"
 export const rawLoader =
   (client: QueryClient) =>
   async ({ request, context }: LoaderFunctionArgs) => {
-    const { user, epoch } = requireAccess(context, client, request, "exam");
+    const { user, epoch } = requireAccess(context, client, request, "approved");
     await Promise.all([
       loadRouteQuery(client, pdfPasswordStatusQuery(client, user!.id, epoch), request, () =>
         assertSessionVersion(client, epoch),
@@ -40,7 +40,7 @@ export const rawLoader =
 export const rawAction =
   (client: QueryClient) =>
   async ({ request, context }: ActionFunctionArgs) => {
-    const { user, epoch } = requireAccess(context, client, request, "exam");
+    const { user, epoch } = requireAccess(context, client, request, "approved");
     try {
       const form = await request.formData();
       if (form.get("intent") === "process-business") {

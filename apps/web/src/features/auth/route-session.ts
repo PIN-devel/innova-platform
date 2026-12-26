@@ -17,16 +17,16 @@ import {
   getAdminRedirect,
   getAiRedirect,
   getApprovalPendingRedirect,
-  getExamRedirect,
+  getApprovedRedirect,
   getPostAuthPath,
   getSignupRejectedRedirect,
 } from "./route-access";
 
-export type Access = "public" | "exam" | "admin" | "pending" | "rejected" | "ai";
+export type Access = "public" | "approved" | "admin" | "pending" | "rejected" | "ai";
 type Scope = { user: AuthUser | null; epoch: number; error?: unknown };
 export const sessionContext = createContext<Scope>();
 export const SAFE_RETURN_TO_PATHS = [
-  "/exam",
+  "/atlas",
   "/admin/users",
   "/",
   "/ai",
@@ -41,12 +41,12 @@ export const SAFE_RETURN_TO_PATHS = [
 
 export function safeReturnTo(value: string | null) {
   if (!value || !value.startsWith("/") || value.startsWith("//") || value.includes("\\"))
-    return "/exam";
+    return "/atlas";
   const url = new URL(value, "https://innova.invalid");
   return url.origin === "https://innova.invalid" &&
     (SAFE_RETURN_TO_PATHS as readonly string[]).includes(url.pathname)
     ? `${url.pathname}${url.search}`
-    : "/exam";
+    : "/atlas";
 }
 export const sessionMiddleware =
   (client: QueryClient): MiddlewareFunction =>
@@ -98,7 +98,7 @@ export function requireAccess(
       `/login?returnTo=${encodeURIComponent(new URL(request.url).pathname + new URL(request.url).search)}`,
     );
   const path = {
-    exam: getExamRedirect,
+    approved: getApprovedRedirect,
     admin: getAdminRedirect,
     pending: getApprovalPendingRedirect,
     rejected: getSignupRejectedRedirect,

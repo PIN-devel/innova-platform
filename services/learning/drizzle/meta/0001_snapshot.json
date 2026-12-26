@@ -1,0 +1,332 @@
+{
+  "id": "fbb56840-d53b-4817-a746-f4de6a6d9d91",
+  "prevId": "394bbca0-dcb3-4ba2-b1d3-1115b863b629",
+  "version": "7",
+  "dialect": "postgresql",
+  "tables": {
+    "public.atlas_deleted_nodes": {
+      "name": "atlas_deleted_nodes",
+      "schema": "",
+      "columns": {
+        "owner_id": {
+          "name": "owner_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "node_id": {
+          "name": "node_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "deleted_at": {
+          "name": "deleted_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        },
+        "deleted_by": {
+          "name": "deleted_by",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        }
+      },
+      "indexes": {},
+      "foreignKeys": {},
+      "compositePrimaryKeys": {
+        "atlas_deleted_nodes_owner_id_node_id_pk": {
+          "name": "atlas_deleted_nodes_owner_id_node_id_pk",
+          "columns": [
+            "owner_id",
+            "node_id"
+          ]
+        }
+      },
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {},
+      "isRLSEnabled": false
+    },
+    "public.atlas_edges": {
+      "name": "atlas_edges",
+      "schema": "",
+      "columns": {
+        "owner_id": {
+          "name": "owner_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "id": {
+          "name": "id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "source_node_id": {
+          "name": "source_node_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "target_node_id": {
+          "name": "target_node_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "relation_type": {
+          "name": "relation_type",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "tag": {
+          "name": "tag",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "note": {
+          "name": "note",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "created_at": {
+          "name": "created_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        },
+        "created_by": {
+          "name": "created_by",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        }
+      },
+      "indexes": {},
+      "foreignKeys": {},
+      "compositePrimaryKeys": {
+        "atlas_edges_owner_id_id_pk": {
+          "name": "atlas_edges_owner_id_id_pk",
+          "columns": [
+            "owner_id",
+            "id"
+          ]
+        }
+      },
+      "uniqueConstraints": {
+        "atlas_edges_owner_unique": {
+          "name": "atlas_edges_owner_unique",
+          "nullsNotDistinct": false,
+          "columns": [
+            "owner_id",
+            "source_node_id",
+            "target_node_id",
+            "relation_type"
+          ]
+        }
+      },
+      "policies": {},
+      "checkConstraints": {
+        "atlas_edges_no_self_loop_check": {
+          "name": "atlas_edges_no_self_loop_check",
+          "value": "\"atlas_edges\".\"source_node_id\" <> \"atlas_edges\".\"target_node_id\""
+        },
+        "atlas_edges_relation_check": {
+          "name": "atlas_edges_relation_check",
+          "value": "\"atlas_edges\".\"relation_type\" in ('prerequisite', 'related', 'tradeoff', 'applies_to', 'cross_cutting')"
+        },
+        "atlas_edges_tag_check": {
+          "name": "atlas_edges_tag_check",
+          "value": "\"atlas_edges\".\"tag\" is null or \"atlas_edges\".\"tag\" in ('performance', 'resilience', 'cost', 'tradeoff', 'compliance', 'automation')"
+        }
+      },
+      "isRLSEnabled": false
+    },
+    "public.atlas_nodes": {
+      "name": "atlas_nodes",
+      "schema": "",
+      "columns": {
+        "owner_id": {
+          "name": "owner_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "id": {
+          "name": "id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "tier": {
+          "name": "tier",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "parent_topic_id": {
+          "name": "parent_topic_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "layer": {
+          "name": "layer",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "pillar": {
+          "name": "pillar",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "title": {
+          "name": "title",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "keywords": {
+          "name": "keywords",
+          "type": "jsonb",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "'[]'::jsonb"
+        },
+        "decision_boundary": {
+          "name": "decision_boundary",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "tags": {
+          "name": "tags",
+          "type": "jsonb",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "'[]'::jsonb"
+        },
+        "status": {
+          "name": "status",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "'empty'"
+        },
+        "theory_summary": {
+          "name": "theory_summary",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "theory_source": {
+          "name": "theory_source",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "references": {
+          "name": "references",
+          "type": "jsonb",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "'[]'::jsonb"
+        },
+        "revision": {
+          "name": "revision",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "default": 1
+        },
+        "created_at": {
+          "name": "created_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        },
+        "created_by": {
+          "name": "created_by",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "updated_at": {
+          "name": "updated_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        },
+        "updated_by": {
+          "name": "updated_by",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        }
+      },
+      "indexes": {},
+      "foreignKeys": {},
+      "compositePrimaryKeys": {
+        "atlas_nodes_owner_id_id_pk": {
+          "name": "atlas_nodes_owner_id_id_pk",
+          "columns": [
+            "owner_id",
+            "id"
+          ]
+        }
+      },
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {
+        "atlas_nodes_tier_check": {
+          "name": "atlas_nodes_tier_check",
+          "value": "\"atlas_nodes\".\"tier\" in ('tier1_overlay', 'tier2_custom')"
+        },
+        "atlas_nodes_layer_check": {
+          "name": "atlas_nodes_layer_check",
+          "value": "\"atlas_nodes\".\"layer\" in ('L1', 'L2', 'L3')"
+        },
+        "atlas_nodes_status_check": {
+          "name": "atlas_nodes_status_check",
+          "value": "\"atlas_nodes\".\"status\" in ('empty', 'theory_ready', 'defended')"
+        },
+        "atlas_nodes_theory_source_check": {
+          "name": "atlas_nodes_theory_source_check",
+          "value": "\"atlas_nodes\".\"theory_source\" is null or \"atlas_nodes\".\"theory_source\" in ('manual', 'ai_confirmed')"
+        },
+        "atlas_nodes_tier2_parent_check": {
+          "name": "atlas_nodes_tier2_parent_check",
+          "value": "\"atlas_nodes\".\"tier\" <> 'tier2_custom' or \"atlas_nodes\".\"parent_topic_id\" is not null"
+        },
+        "atlas_nodes_revision_check": {
+          "name": "atlas_nodes_revision_check",
+          "value": "\"atlas_nodes\".\"revision\" >= 1"
+        }
+      },
+      "isRLSEnabled": false
+    }
+  },
+  "enums": {},
+  "schemas": {},
+  "sequences": {},
+  "roles": {},
+  "policies": {},
+  "views": {},
+  "_meta": {
+    "columns": {},
+    "schemas": {},
+    "tables": {}
+  }
+}

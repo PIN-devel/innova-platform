@@ -2,20 +2,19 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import { buildApp } from "../src/app.js";
 import type { UserLookup } from "../src/db/users.js";
-import type { ExamRepository } from "../src/db/exam.js";
-import type { CurriculumReadRepository } from "../src/db/curriculum-read.js";
+import type { AtlasRepository } from "../src/db/atlas.js";
 
 const JWT_SECRET = "synthetic-learning-secret-with-32-chars";
 const userId = "00000000-0000-4000-8000-000000000001";
 
-test("routes-scope: mounts exam & curriculum, enforces approval guard, and isolates other domains with 404", async (t) => {
+test("routes-scope: mounts atlas, enforces approval & actor fence, and returns 404 for retired exam/curriculum and foreign domains", async (t) => {
   let approvalStatus: "approved" | "pending" | "rejected" = "approved";
   const mockUserLookup: UserLookup = {
     async findById(id) {
       if (id !== userId) return undefined;
       return {
         id,
-        email: "student@example.com",
+        email: "learner@example.com",
         role: "member",
         approvalStatus,
         createdAt: new Date().toISOString(),
@@ -24,43 +23,24 @@ test("routes-scope: mounts exam & curriculum, enforces approval guard, and isola
     },
   };
 
-  const mockExamRepo: ExamRepository = {
-    async find(id) {
-      if (id === "aws-sap") {
-        return {
-          id: "aws-sap",
-          bank: {
-            schema: "exam-bank.v1",
-            subject: "AWS SAP",
-            source: "synthetic",
-            generatedAt: "2026-01-01",
-            concepts: [],
-            scenarios: [],
-          },
-        };
-      }
-      return undefined;
+  const mockAtlasRepo: AtlasRepository = {
+    async getGraph() {
+      return { nodes: [], edges: [] };
     },
-    async create() {
+    async upsertNode() {
       throw new Error("not implemented");
     },
-  };
-
-  const mockCurriculumRepo: CurriculumReadRepository = {
-    async subjects() {
-      return [];
+    async createCustomNode() {
+      throw new Error("not implemented");
     },
-    async subject() {
-      return undefined;
+    async deleteCustomNode() {
+      throw new Error("not implemented");
     },
-    async chapters() {
-      return [];
+    async createEdge() {
+      throw new Error("not implemented");
     },
-    async chapter() {
-      return undefined;
-    },
-    async questions() {
-      return [];
+    async deleteEdge() {
+      throw new Error("not implemented");
     },
   };
 
@@ -68,9 +48,7 @@ test("routes-scope: mounts exam & curriculum, enforces approval guard, and isola
     logger: false,
     jwtSecret: JWT_SECRET,
     userLookup: mockUserLookup,
-    examRepository: mockExamRepo,
-    curriculumRepository: mockCurriculumRepo,
-    curriculumAssets: async () => undefined,
+    atlasRepository: mockAtlasRepo,
     readinessCheck: async () => ({ status: "ready" }),
   });
 
@@ -79,6 +57,7 @@ test("routes-scope: mounts exam & curriculum, enforces approval guard, and isola
 
   const authHeader = {
     cookie: `innova_auth=${app.jwt.sign({ sub: userId })}`,
+    "x-expected-user": userId,
   };
 
   // 1. Health and readiness endpoints
@@ -94,40 +73,42 @@ test("routes-scope: mounts exam & curriculum, enforces approval guard, and isola
     assert.deepEqual(res.json(), { status: "ready" });
   }
 
-  // 2. Authentication & Approval status tests on Learning endpoints
+  // 2. Authentication & Approval status tests on Atlas endpoints
   for (const status of [null, "pending", "rejected"] as const) {
     if (status) approvalStatus = status;
     const headers = status ? authHeader : {};
 
-    const examRes = await app.inject({ method: "GET", url: "/api/exam/banks/default", headers });
-    assert.equal(examRes.statusCode, status ? 403 : 401);
-    assert.equal(examRes.headers["cache-control"], "no-store");
-    assert.equal(examRes.headers.vary, "Cookie");
-
-    const currRes = await app.inject({ method: "GET", url: "/api/curriculum/subjects", headers });
-    assert.equal(currRes.statusCode, status ? 403 : 401);
+    const atlasRes = await app.inject({ method: "GET", url: "/api/atlas/graph", headers });
+    assert.equal(atlasRes.statusCode, status ? 403 : 401);
+    assert.equal(atlasRes.headers["cache-control"], "no-store");
+    assert.equal(atlasRes.headers.vary, "Cookie");
   }
 
-  // Approved user can access learning endpoints
+  // Approved user can access atlas endpoint with matching X-Expected-User
   approvalStatus = "approved";
-  const examOk = await app.inject({
+  const atlasOk = await app.inject({
     method: "GET",
-    url: "/api/exam/banks/default",
+    url: "/api/atlas/graph",
     headers: authHeader,
   });
-  assert.equal(examOk.statusCode, 200);
-  assert.equal(examOk.json().id, "aws-sap");
+  assert.equal(atlasOk.statusCode, 200);
+  assert.deepEqual(atlasOk.json(), { nodes: [], edges: [] });
 
-  const currOk = await app.inject({
+  // Mismatched X-Expected-User is rejected
+  const mismatchRes = await app.inject({
     method: "GET",
-    url: "/api/curriculum/subjects",
-    headers: authHeader,
+    url: "/api/atlas/graph",
+    headers: {
+      cookie: authHeader.cookie,
+      "x-expected-user": "00000000-0000-4000-8000-000000009999",
+    },
   });
-  assert.equal(currOk.statusCode, 200);
-  assert.deepEqual(currOk.json(), { subjects: [] });
+  assert.equal(mismatchRes.statusCode, 403);
 
-  // 3. Domain isolation: Auth, Admin, Finance, AI endpoints return 404 NOT_FOUND
-  const foreignRoutes = [
+  // 3. Domain isolation & retired routes: Exam, Curriculum, Auth, Admin, Finance, AI return 404 NOT_FOUND
+  const foreignOrRetiredRoutes = [
+    "/api/exam/banks/default",
+    "/api/curriculum/subjects",
     "/api/auth/me",
     "/api/auth/login",
     "/api/admin/users",
@@ -137,7 +118,7 @@ test("routes-scope: mounts exam & curriculum, enforces approval guard, and isola
     "/api/ai/chat",
   ];
 
-  for (const url of foreignRoutes) {
+  for (const url of foreignOrRetiredRoutes) {
     const res = await app.inject({ method: "GET", url, headers: authHeader });
     assert.equal(res.statusCode, 404);
     assert.equal(res.json().error.code, "NOT_FOUND");

@@ -62,15 +62,15 @@ test("404 and 403 routes render real Links without nativeButton warnings or cons
   if (!isExternalTarget || (await forbiddenHeading.isVisible().catch(() => false))) {
     await expect(forbiddenHeading).toBeVisible();
     const goHomeLink = page.getByRole("link", { name: "홈으로 이동" });
-    const goExamLink = page.getByRole("link", { name: "Exam Drill 열기" });
+    const goAtlasLink = page.getByRole("link", { name: "IT Atlas 열기" });
     await expect(goHomeLink).toHaveAttribute("href", "/");
-    await expect(goExamLink).toHaveAttribute("href", "/exam");
+    await expect(goAtlasLink).toHaveAttribute("href", "/atlas");
     expect(await goHomeLink.evaluate((el) => Boolean(el.closest("button")))).toBe(false);
-    expect(await goExamLink.evaluate((el) => Boolean(el.closest("button")))).toBe(false);
+    expect(await goAtlasLink.evaluate((el) => Boolean(el.closest("button")))).toBe(false);
 
-    await goExamLink.focus();
+    await goAtlasLink.focus();
     await page.keyboard.press("Enter");
-    await expect(page).toHaveURL((url) => url.pathname === "/exam");
+    await expect(page).toHaveURL((url) => url.pathname === "/atlas");
   }
 
   authMonitor.assertClean();
